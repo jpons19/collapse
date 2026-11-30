@@ -1,0 +1,69 @@
+# pycollapse
+
+Migración a Python del código Fortran 77 de `src/`: colapso de un núcleo estelar en
+relatividad general con simetría esférica, en slicing polar y gauge radial
+(Romero et al. 1996), **sin transporte de neutrinos**.
+
+## Estructura
+
+| Módulo | Sustituye a | Contenido |
+|---|---|---|
+| `units.py` | constantes dispersas (`1.35e18`, `/300`, `/1.4765`) | Unidades G = c = 1, longitudes en km |
+| `grid.py` | `grid.inc`, parte de `modin.f` | Malla radial (uniforme, geométrica o leída), celdas fantasma |
+| `metric.py` | `metric.f` (`avint`) | Ligaduras de m(r), X y α |
+| `hydro.py` | `fluxes.f`, `rlnlx.f`, `getvf.f`, `source.f`, `bounds.f` | Conversión primitivas↔conservadas, reconstrucción, HLLE, contornos |
+| `solver.py` | `main.f`, `avance.f`, `courant.f` | Runge–Kutta SSP3, CFL, diagnósticos |
+| `initial.py` | `modin.f` | Solver TOV y lectura de ficheros `snNNNNN` |
+| `eos/` | `eos.f` + `lseos_v2.6.f` | Interfaz común; EOS híbrida y politropo (las tablas vendrán después) |
+
+## Diferencias con el Fortran
+
+* Flujo **HLLE** en lugar del Roe con autovectores; no necesita derivadas de la EOS.
+* Se reconstruyen ρ, v, ε e Ye (limitador MC o minmod); la presión se evalúa con la EOS
+  en las interfaces.
+* Runge–Kutta SSP de 3.er orden en lugar del predictor con flujos retrasados más 2 correctores.
+* Volumen de celda exacto y término geométrico 2αp/(Xr) discretizado de forma que una
+  presión uniforme no genere fuerzas espurias.
+* Masa integrada de forma conservativa celda a celda; ln α con la regla del punto medio.
+* Conversión a primitivas vectorizada (Newton en p, como `getvf.f`), con suelo ε ≥ ε_cold
+  y atmósfera opcional.
+
+## Uso
+
+```bash
+pip install -r requirements.txt
+python -m tests.test_tov --n 200 --tend_ms 5          # prueba 2: estrella TOV
+python run_collapse.py --model polytrope              # prueba 3: colapso con EOS híbrida
+python run_collapse.py --model sn00000                # perfil inicial del Fortran
+python plot_collapse.py collapse_out.npz figura
+```
+
+## Validación
+
+**Estrella TOV** (Γ = 2, K = 100, ρc = 1,28·10⁻³ en unidades de M☉). M = 1,400 M☉,
+M_b = 1,506 M☉, R = 14,15 km. Con 200 celdas de 0,1 km, durante 10 ms:
+
+| Modo | Este código | Font et al. 2002 |
+|---|---|---|
+| F  | 1,40 kHz | 1,442 kHz |
+| H1 | 4,00 kHz | 3,955 kHz |
+| H2 | 5,90 kHz | 5,916 kHz |
+| H3 | 7,70 kHz | 7,776 kHz |
+
+La resolución en frecuencia es de 0,1 kHz. La masa bariónica se conserva a precisión de
+máquina y ρc oscila en torno a ±0,5 %.
+
+**Colapso con EOS híbrida** (K₁ = 4,897·10¹⁴ cgs, Γ₁ = 1,31, Γ₂ = 2,5, Γ_th = 1,5,
+ρ_nuc = 2·10¹⁴ g/cm³). El colapso se induce reduciendo Γ con K fijo (ε inicial = ε_cold):
+
+| Modelo inicial | t_rebote | ρc,max | CPU |
+|---|---|---|---|
+| Politropo Γ = 4/3, ρc = 10¹⁰ g/cm³ (1,42 M☉), 400 celdas, dr₀ = 0,3 km | 47,9 ms | 4,70·10¹⁴ g/cm³ | ~40 s |
+| `sn00000` del Fortran (212 celdas) | 45,5 ms | 4,47·10¹⁴ g/cm³ | ~10 s |
+
+La ejecución de referencia del Fortran con L&S y sin capturas rebota a ~134 ms. La
+diferencia es esperable: la EOS híbrida con K₁(Ye = 0,5) y ε = ε_cold no reproduce la
+presión de L&S del modelo, que tiene Ye ≈ 0,38–0,43. La comparación directa se hará con la
+EOS tabulada.
+
+![colapso](../docs/collapse_hybrid_polytrope.png)
