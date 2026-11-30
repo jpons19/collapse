@@ -58,7 +58,7 @@ def build(args):
     # el colapso se induce reduciendo Gamma_1 con K fijo: eps = eps_cold(rho; Gamma_1)
     eps = eos.eps_cold(rho)
     sim = Simulation(grid, eos, rho, v, eps, ye, limiter=args.limiter, cfl=args.cfl,
-                     outer_bc=outer, rho_atm=rho_atm, atm_factor=100.0)
+                     riemann=args.riemann, rk_order=args.rk, outer_bc=outer, rho_atm=rho_atm, atm_factor=100.0)
     return sim
 
 
@@ -73,7 +73,7 @@ def build_table(args):
     print(f"Modelo {args.model} con {eos.name}: n={grid.n}, R={grid.rf[grid.i1]:.0f} km; "
           f"p_tabla/p_Fortran en el centro = {p[0] / mod['p'][0]:.4f}")
     return Simulation(grid, eos, mod["rho"], mod["v"], eps, mod["ye"], limiter=args.limiter,
-                      cfl=args.cfl, outer_bc="reflect")
+                      cfl=args.cfl, riemann=args.riemann, rk_order=args.rk, outer_bc="reflect")
 
 
 def main():
@@ -93,6 +93,8 @@ def main():
     ap.add_argument("--atm", type=float, default=1e-10)
     ap.add_argument("--limiter", default="mc")
     ap.add_argument("--cfl", type=float, default=0.5)
+    ap.add_argument("--riemann", default="hllc", choices=["hlle", "hllc"])
+    ap.add_argument("--rk", type=int, default=3, choices=[1, 2, 3])
     ap.add_argument("--tend_ms", type=float, default=200.0)
     ap.add_argument("--post_bounce_ms", type=float, default=20.0,
                     help="parar este tiempo despues del rebote")

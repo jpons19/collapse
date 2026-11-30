@@ -14,10 +14,11 @@ FOURPI = 4.0 * np.pi
 
 class Simulation:
     def __init__(self, grid, eos, rho, v, eps, ye, *, limiter="mc", cfl=0.5,
-                 outer_bc="reflect", rk_order=3, rho_atm=None, atm_factor=1.01, t0=0.0):
+                 outer_bc="reflect", rk_order=3, riemann="hllc", rho_atm=None, atm_factor=1.01, t0=0.0):
         self.g, self.eos = grid, eos
         self.limiter, self.cfl, self.outer_bc = limiter, cfl, outer_bc
         self.rk_order = rk_order
+        self.riemann = hydro.RIEMANN[riemann]
         self.t = t0
         self.step_count = 0
         n = grid.ncell
@@ -82,7 +83,7 @@ class Simulation:
             st[2] = np.maximum(st[2], eos.eps_cold(st[0], st[3]))
         faces = slice(i0, i1 + 1)
         Xf = self.Xf[faces]
-        F = hydro.hlle_flux(eos, L, R, Xf)
+        F = self.riemann(eos, L, R, Xf)
         area = self.alphaf[faces] * g.rf[faces]**2 / Xf
         AF = area * F                       # flujo integrado sobre la superficie / 4pi
         if self.outer_bc == "reflect":
@@ -110,7 +111,9 @@ class Simulation:
         if dt is None:
             dt = self.compute_dt()
         U0 = self.U
-        if self.rk_order == 2:
+        if self.rk_order == 1:
+            U = U0 + dt * self._rhs(U0)
+        elif self.rk_order == 2:
             U1 = U0 + dt * self._rhs(U0)
             U = 0.5 * (U0 + U1 + dt * self._rhs(U1))
         else:

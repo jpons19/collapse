@@ -1,0 +1,60 @@
+## Colapso, EOS híbrida (n=400 salvo indicación)
+
+| variante | t_b [ms] | ρc,max [10¹⁴ g/cc] | ρc(+8–12 ms) [10¹⁴] | R_choque(+10 ms) [km] | L1(log ρ) vs ref | rugosidad ρc | pasos | CPU [s] |
+|---|---|---|---|---|---|---|---|---|
+| **referencia** (minmod_hllc_rk3_cfl0.4_n1600) | 47.980 | 4.815 | 3.569 | 307.6 | 0.00e+00 | 1.1e-04 | 49690 | 299 |
+| base (MC, HLLE, RK3, CFL 0.5) | 47.909 | 5.228 | 3.574 | 308.7 | 8.77e-03 | 5.8e-03 | 9904 | 29 |
+| minmod | 47.967 | 4.924 | 3.527 | 298.3 | 2.59e-02 | 1.3e-03 | 9901 | 31 |
+| van Leer | 47.913 | 4.988 | 3.566 | 305.2 | 8.75e-03 | 2.7e-03 | 9898 | 33 |
+| HLLC | 47.909 | 5.292 | 3.562 | 308.7 | 7.80e-03 | 6.5e-03 | 9897 | 33 |
+| MC + HLLC + CFL 0.8 | 47.908 | 5.251 | 3.561 | 308.7 | 7.80e-03 | 1.5e-02 | 6185 | 22 |
+| RK2 | 47.881 | 5.259 | 3.574 | 308.7 | 8.81e-03 | 7.0e-03 | 9891 | 22 |
+| RK2, CFL 0.8 | 47.857 | 5.307 | 3.574 | 301.8 | 1.49e-02 | 2.5e-02 | 6174 | 14 |
+| CFL 0.3 | 47.909 | 5.233 | 3.574 | 308.7 | 8.78e-03 | 2.2e-03 | 16508 | 51 |
+| CFL 0.8 | 47.908 | 5.193 | 3.574 | 308.7 | 8.78e-03 | 1.4e-02 | 6190 | 20 |
+| CFL 1.0 | 47.906 | 5.185 | 3.574 | 308.7 | 8.84e-03 | 2.0e-02 | 4951 | 16 |
+| n=200 | 47.919 | 5.211 | 3.508 | 308.0 | 3.38e-02 | 9.7e-03 | 4947 | 14 |
+| n=800 | 47.923 | 5.075 | 3.570 | 307.4 | 4.29e-03 | 2.1e-03 | 19823 | 80 |
+| minmod, n=800 | 47.968 | 4.870 | 3.560 | 305.6 | 9.39e-03 | 6.2e-04 | 19840 | 81 |
+| MC + HLLC, n=1600 | 47.811 | 6.543 | 3.564 | 302.3 | 6.23e-03 | 5.3e-03 | 49320 | 305 |
+
+## TOV Γ=2, n=200, 5 ms
+
+| variante | amplitud ρc (máx−mín) | ⟨ρc⟩/ρc0 − 1 | ΔM_b/M_b | CPU [s] |
+|---|---|---|---|---|
+| base (MC, HLLE, RK3, CFL 0.5) | 5.50e-03 | -3.1e-04 | 9e-14 | 18 |
+| minmod | 8.96e-03 | -3.6e-04 | 1e-06 | 17 |
+| van Leer | 8.32e-03 | -3.1e-04 | 3e-07 | 17 |
+| HLLC | 4.89e-03 | -3.0e-04 | 1e-13 | 22 |
+| MC + HLLC + CFL 0.8 | 4.59e-03 | -3.0e-04 | 2e-13 | 13 |
+| RK2 | 5.46e-03 | -3.1e-04 | 4e-13 | 13 |
+| RK2, CFL 0.8 | 5.09e-03 | -3.1e-04 | 4e-13 | 8 |
+| CFL 0.3 | 5.47e-03 | -3.1e-04 | 1e-13 | 30 |
+| CFL 0.8 | 5.17e-03 | -3.1e-04 | 2e-13 | 11 |
+| CFL 1.0 | 5.23e-03 | -3.1e-04 | 3e-13 | 8 |
+
+Notas:
+* La *rugosidad* es la media de |Δ²ρc| por paso de tiempo en [t_b − 0,05, t_b + 0,6] ms. Mide las
+  oscilaciones de alta frecuencia en el rebote. Al depender del paso, entre CFL distintos es solo
+  orientativa.
+* La referencia usa minmod porque MC genera oscilaciones centrales espurias en el rebote que
+  crecen con la resolución. Por eso ρc,max con MC no converge (6,5·10¹⁴ g/cm³ con n=1600, frente a
+  4,8·10¹⁴ con minmod).
+
+## Conclusiones
+
+1. **Resolvedor de Riemann.** HLLC mejora a HLLE en torno a un 10 % (L1 del colapso: 7,8·10⁻³
+   frente a 8,8·10⁻³; amplitud TOV: 4,9·10⁻³ frente a 5,5·10⁻³) y cuesta un 10–15 % más. En 1D
+   apenas hay discontinuidades de contacto fuertes; con EOS tabulada sí importará para los
+   gradientes de Ye. **Pasa a ser el resolvedor por defecto.**
+2. **Limitador.** Es lo que más influye en la precisión. MC y van Leer dan el mismo L1 global
+   (≈ 8,8·10⁻³); minmod da 2,6·10⁻² y necesita el doble de celdas para igualarlos. Pero MC mete
+   ruido central en el rebote: van Leer tiene la mitad y minmod casi ninguno. En TOV, MC es el
+   mejor (5,5·10⁻³, frente a 8,3·10⁻³ con van Leer y 9,0·10⁻³ con minmod).
+3. **Integrador.** Con CFL 0,5, RK2 y RK3 dan el mismo error, y RK2 es un 25 % más barato. RK2 con
+   CFL 0,8 cuesta la mitad, pero duplica el L1 y aumenta mucho el ruido en el rebote.
+4. **CFL.** El error lo domina la discretización espacial, así que L1 apenas depende del CFL y el
+   coste va como 1/CFL. Con RK3, CFL 0,8–1,0 es estable y ahorra un 30–45 %, a cambio de más ruido
+   en el rebote.
+5. **Robustez.** t_b varía solo entre 47,86 y 47,98 ms (0,25 %) en todas las variantes, y el radio
+   del choque 10 ms después del rebote, entre 298 y 309 km.

@@ -87,6 +87,8 @@ def _limited_slope(q, r, limiter):
         s = np.where(dl * dr > 0.0,
                      np.sign(dl) * np.minimum(np.minimum(2 * np.abs(dl), 2 * np.abs(dr)),
                                               0.5 * np.abs(dl + dr)), 0.0)
+    elif limiter == "vanleer":
+        s = np.where(dl * dr > 0.0, 2.0 * dl * dr / np.where(dl + dr == 0, 1.0, dl + dr), 0.0)
     elif limiter == "none":            # primer orden
         s = np.zeros_like(q)
     else:
@@ -116,15 +118,62 @@ def _flux_state(eos, rho, v, eps, ye, X):
     cs = np.sqrt(cs2)
     lm = (v - cs) / (1.0 - v * cs)
     lp = (v + cs) / (1.0 + v * cs)
-    return U, F, lm, lp
+    return U, F, lm, lp, p, v
 
 
 def hlle_flux(eos, L, R, Xf):
-    UL, FL, lmL, lpL = _flux_state(eos, *L, Xf)
-    UR, FR, lmR, lpR = _flux_state(eos, *R, Xf)
+    UL, FL, lmL, lpL, _, _ = _flux_state(eos, *L, Xf)
+    UR, FR, lmR, lpR, _, _ = _flux_state(eos, *R, Xf)
     sl = np.minimum(0.0, np.minimum(lmL, lmR))
     sr = np.maximum(0.0, np.maximum(lpL, lpR))
     return (sr * FL - sl * FR + sl * sr * (UR - UL)) / (sr - sl)
+
+
+def hllc_flux(eos, L, R, Xf):
+    """HLLC relativista de Mignone & Bodo (2005, MNRAS 364, 126).
+
+    Restaura la discontinuidad de contacto que HLLE difumina. Trabaja con
+    E = tau + D = rho h W^2 - p, cuyo flujo es S; D (que incluye el factor X)
+    e Ye se comportan como cantidades advectadas.
+    """
+    UL, FL, lmL, lpL, pL, vL = _flux_state(eos, *L, Xf)
+    UR, FR, lmR, lpR, pR, vR = _flux_state(eos, *R, Xf)
+    sl = np.minimum(lmL, lmR)
+    sr = np.maximum(lpL, lpR)
+    # estado y flujo HLL (con las velocidades sin recortar a 0)
+    ds = sr - sl
+    Uh = (sr * UR - sl * UL - FR + FL) / ds
+    Fh = (sr * FL - sl * FR + sl * sr * (UR - UL)) / ds
+    Eh, FEh = Uh[2] + Uh[0], Fh[2] + Fh[0]          # E y su flujo (= S)
+    Sh, FSh = Uh[1], Fh[1]
+    # velocidad del contacto: raiz de FE lam^2 - (E + FS) lam + S = 0
+    b = Eh + FSh
+    disc = np.sqrt(np.maximum(b * b - 4.0 * FEh * Sh, 0.0))
+    small = np.abs(FEh) < 1e-14 * np.maximum(np.abs(b), 1e-300)
+    lam = np.where(small, Sh / np.where(b == 0, 1.0, b),
+                   (b - disc) / np.where(small, 1.0, 2.0 * FEh))
+    lam = np.clip(lam, sl, sr)
+    pstar = -FEh * lam + FSh
+
+    def star(U, F, s, p, v):
+        D, S, tau, DY = U
+        E = tau + D
+        fac = 1.0 / (s - lam)
+        Ds = D * (s - v) * fac
+        Ss = (S * (s - v) + pstar - p) * fac
+        Es = (E * (s - v) + pstar * lam - p * v) * fac
+        DYs = DY * (s - v) * fac
+        Us = np.array([Ds, Ss, Es - Ds, DYs])
+        return F + s * (Us - U)
+
+    FsL = star(UL, FL, sl, pL, vL)
+    FsR = star(UR, FR, sr, pR, vR)
+    return np.where(sl >= 0.0, FL,
+                    np.where(lam >= 0.0, FsL,
+                             np.where(sr > 0.0, FsR, FR)))
+
+
+RIEMANN = {"hlle": hlle_flux, "hllc": hllc_flux}
 
 
 # ----------------------------------------------------------------------------

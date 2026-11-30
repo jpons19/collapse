@@ -3,3 +3,4 @@ __pycache__/
 *.npz
 .DS_Store
 eostables/
+studies/results/runs/
