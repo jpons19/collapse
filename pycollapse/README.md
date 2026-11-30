@@ -12,16 +12,19 @@ relatividad general con simetría esférica, en slicing polar y gauge radial
 | `grid.py` | `grid.inc`, parte de `modin.f` | Malla radial (uniforme, geométrica o leída), celdas fantasma |
 | `metric.py` | `metric.f` (`avint`) | Ligaduras de m(r), X y α |
 | `hydro.py` | `fluxes.f`, `rlnlx.f`, `getvf.f`, `source.f`, `bounds.f` | Conversión primitivas↔conservadas, reconstrucción, HLLE, contornos |
-| `solver.py` | `main.f`, `avance.f`, `courant.f` | Runge–Kutta SSP3, CFL, diagnósticos |
+| `solver.py` | `main.f`, `avance.f`, `courant.f` | Runge–Kutta SSP (RK2 por defecto, RK3 opcional), CFL, diagnósticos |
 | `initial.py` | `modin.f` | Solver TOV y lectura de ficheros `snNNNNN` |
 | `eos/` | `eos.f` + `lseos_v2.6.f` | Interfaz común; EOS híbrida y politropo (las tablas vendrán después) |
 
 ## Diferencias con el Fortran
 
-* Flujo **HLLE** en lugar del Roe con autovectores; no necesita derivadas de la EOS.
-* Se reconstruyen ρ, v, ε e Ye (limitador MC o minmod); la presión se evalúa con la EOS
-  en las interfaces.
-* Runge–Kutta SSP de 3.er orden en lugar del predictor con flujos retrasados más 2 correctores.
+* Flujo **HLLC** (Mignone & Bodo 2005; HLLE opcional) en lugar del Roe con autovectores; no
+  necesita derivadas de la EOS.
+* Se reconstruyen ρ, v, ε e Ye (limitador MC, van Leer o minmod) y la presión se evalúa con la
+  EOS en las interfaces. Opcionalmente (`--recon press`) se reconstruye p y se obtiene ε(ρ, p, Ye)
+  con la EOS.
+* Runge–Kutta SSP de 2.º orden con CFL 0,8 por defecto (RK3 opcional), en lugar del predictor
+  con flujos retrasados más 2 correctores.
 * Volumen de celda exacto y término geométrico 2αp/(Xr) discretizado de forma que una
   presión uniforme no genere fuerzas espurias.
 * Masa integrada de forma conservativa celda a celda; ln α con la regla del punto medio.

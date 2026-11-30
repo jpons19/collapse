@@ -58,7 +58,7 @@ def build(args):
     # el colapso se induce reduciendo Gamma_1 con K fijo: eps = eps_cold(rho; Gamma_1)
     eps = eos.eps_cold(rho)
     sim = Simulation(grid, eos, rho, v, eps, ye, limiter=args.limiter, cfl=args.cfl,
-                     riemann=args.riemann, rk_order=args.rk, outer_bc=outer, rho_atm=rho_atm, atm_factor=100.0)
+                     riemann=args.riemann, rk_order=args.rk, recon=args.recon, outer_bc=outer, rho_atm=rho_atm, atm_factor=100.0)
     return sim
 
 
@@ -73,7 +73,8 @@ def build_table(args):
     print(f"Modelo {args.model} con {eos.name}: n={grid.n}, R={grid.rf[grid.i1]:.0f} km; "
           f"p_tabla/p_Fortran en el centro = {p[0] / mod['p'][0]:.4f}")
     return Simulation(grid, eos, mod["rho"], mod["v"], eps, mod["ye"], limiter=args.limiter,
-                      cfl=args.cfl, riemann=args.riemann, rk_order=args.rk, outer_bc="reflect")
+                      cfl=args.cfl, riemann=args.riemann, rk_order=args.rk,
+                      recon=args.recon, outer_bc="reflect")
 
 
 def main():
@@ -92,9 +93,11 @@ def main():
     ap.add_argument("--rho_nuc", type=float, default=2e14)
     ap.add_argument("--atm", type=float, default=1e-10)
     ap.add_argument("--limiter", default="mc")
-    ap.add_argument("--cfl", type=float, default=0.5)
+    ap.add_argument("--cfl", type=float, default=0.8)
     ap.add_argument("--riemann", default="hllc", choices=["hlle", "hllc"])
-    ap.add_argument("--rk", type=int, default=3, choices=[1, 2, 3])
+    ap.add_argument("--rk", type=int, default=2, choices=[1, 2, 3])
+    ap.add_argument("--recon", default="eps", choices=["eps", "press"],
+                    help="reconstruir eps o la presion (eps se obtiene de la EOS)")
     ap.add_argument("--tend_ms", type=float, default=200.0)
     ap.add_argument("--post_bounce_ms", type=float, default=20.0,
                     help="parar este tiempo despues del rebote")
@@ -119,7 +122,7 @@ def main():
         if t_bounce is None and rc > rho_nuc:
             if rc > rho_max:
                 rho_max = rc
-            elif rc < 0.98 * rho_max:
+            elif rc < 0.90 * rho_max:      # tras el rebote rho_c baja ~25%; 2% era sensible al ruido
                 t_bounce = hist[np.argmax(np.array(hist)[:, 1])][0]
                 print(f"*** rebote en t = {t_bounce:.3f} ms, "
                       f"rho_c,max = {units.rho_to_cgs(rho_max):.3e} g/cc")
@@ -131,8 +134,13 @@ def main():
             print(f"paso {sim.step_count:7d}  t={d['t_ms']:8.3f} ms  rho_c={d['rho_c']:.3e}  "
                   f"vmin={d['vmin']:+.3e}  vmax={d['vmax']:+.3e}  Mg={d['M_grav']:.4f}  "
                   f"alpha_c={d['alpha_c']:.3f}  c2p_fail={sim.c2p_failures}  "
+                  f"recon_err={sim.recon_err:.1e} bad={sim.recon_bad}  "
                   f"cpu={time.time() - cpu0:.0f}s", flush=True)
     snaps.append(sim.snapshot())
+    if args.recon == "press":
+        print(f"reconstruccion en p: max |p(eps(p))/p - 1| = {sim.recon_err:.2e}, "
+              f"interfaces con error > 1e-3: {sim.recon_bad} "
+              f"(de {sim.recon_total} evaluadas)")
     keys = snaps[0].keys()
     np.savez(args.out, hist=np.array(hist), t_bounce=t_bounce if t_bounce else np.nan,
              **{f"snap_{k}": np.array([s[k] for s in snaps]) for k in keys})

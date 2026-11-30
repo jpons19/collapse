@@ -58,3 +58,32 @@ Notas:
    en el rebote.
 5. **Robustez.** t_b varía solo entre 47,86 y 47,98 ms (0,25 %) en todas las variantes, y el radio
    del choque 10 ms después del rebote, entre 298 y 309 km.
+
+## Reconstrucción en presión (`--recon press`) y nuevas opciones por defecto (RK2, CFL 0,8, HLLC, MC)
+
+Se reconstruye (ρ, v, p, Ye) y ε se obtiene de la EOS en cada interfaz.
+
+**EOS híbrida.** La inversión ε(ρ, p) es analítica y exacta.
+
+| caso | t_b [ms] | ρc,max [10¹⁴] | ρc(+8–12 ms) [10¹⁴] | rugosidad ρc* |
+|---|---|---|---|---|
+| MC, ε, n=400 | 47,86 | 5,41 | 3,562 | 1,4·10⁻² |
+| MC, p, n=400 | 47,86 | 5,28 | 3,565 | 1,4·10⁻² |
+| MC, ε, n=1600 | 47,79 | 6,44 | 3,571 | 1,9·10⁻¹ |
+| MC, p, n=1600 | 47,82 | 5,20 | 3,571 | 1,0·10⁻¹ |
+| minmod, ε, n=1600 | 47,98 | 4,83 | 3,569 | 4,2·10⁻³ |
+
+\* Media de |Δ²ρc| sobre una malla temporal uniforme de 2 µs en [t_b − 0,05, t_b + 0,6] ms.
+No es comparable con la columna de rugosidad de las tablas anteriores.
+
+Reconstruir p reduce a la mitad las oscilaciones centrales de MC a alta resolución, pero no las
+elimina: siguen siendo unas 25 veces mayores que con minmod. A n=400 no se nota diferencia.
+
+**LS180 (desde `sn00000`).** En el 35 % de las columnas (ρ, Ye) de la tabla, p(T) no crece con T:
+a T ≲ 1 MeV es casi plana o decreciente (materia degenerada). Invertir p → T está mal condicionado
+justo en la materia que colapsa. En una ejecución completa, el 0,36 % de las interfaces da
+|p(ε(p))/p − 1| > 10⁻³, con un máximo del 33 %, y ρc después del rebote sube un 4 % (4,68·10¹⁴ con
+p frente a 4,51·10¹⁴ con ε; el Fortran da ~4,45·10¹⁴).
+
+**Conclusión.** `--recon press` solo es aconsejable con EOS analíticas. Con tablas, la opción por
+defecto sigue siendo reconstruir ε.

@@ -17,7 +17,7 @@ from pycollapse.solver import Simulation
 
 
 def run(n=200, rmax=20.0, tend_ms=5.0, limiter="mc", plot=False, quiet=False,
-        riemann="hlle", rk_order=3, cfl=0.5):
+        riemann="hllc", rk_order=2, cfl=0.8, recon="eps"):
     L = units.MSUN_KM                       # 1 M_sun en km
     K = 100.0 * L**2                        # Gamma=2: K tiene dimension de longitud^2
     gamma = 2.0
@@ -33,7 +33,7 @@ def run(n=200, rmax=20.0, tend_ms=5.0, limiter="mc", plot=False, quiet=False,
     eps = eos.eps_cold(rho)
     sim = Simulation(grid, eos, rho, np.zeros(n), eps, np.full(n, 0.5),
                      limiter=limiter, outer_bc="outflow", rho_atm=rho_atm,
-                     atm_factor=100.0, riemann=riemann, rk_order=rk_order, cfl=cfl)
+                     atm_factor=100.0, riemann=riemann, rk_order=rk_order, cfl=cfl, recon=recon)
 
     t_end = tend_ms / units.MS_PER_KM
     hist = []

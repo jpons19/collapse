@@ -35,6 +35,11 @@ class HybridEOS(EOS):
     def eps_cold(self, rho, ye=None):
         return self._cold(rho)[1]
 
+    def eps_from_press(self, rho, p, ye=None):
+        pc, ec, _ = self._cold(rho)
+        # si p < p_cold no hay eps posible con eps_th >= 0: se toma eps_cold
+        return ec + np.maximum(p - pc, 0.0) / ((self.gth - 1.0) * rho)
+
     def press_cs2(self, rho, eps, ye=None):
         pc, ec, g = self._cold(rho)
         eth = eps - ec
@@ -54,6 +59,9 @@ class PolytropeEOS(EOS):
 
     def eps_cold(self, rho, ye=None):
         return self.K * rho**(self.g - 1.0) / (self.g - 1.0)
+
+    def eps_from_press(self, rho, p, ye=None):
+        return p / ((self.g - 1.0) * rho)
 
     def press_cs2(self, rho, eps, ye=None):
         p = (self.g - 1.0) * rho * eps

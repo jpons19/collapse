@@ -37,6 +37,7 @@ class TableEOS(EOS):
             self.extra = {k: load(k) for k in extra if k in f}
         # columnas de energia monotonas en T (la tabla tiene ~0.04% de puntos no monotonos)
         self.le_mono = np.maximum.accumulate(self.tab["logenergy"], axis=2)
+        self.lp_mono = np.maximum.accumulate(self.tab["logpress"], axis=2)
         self.nr, self.ny, self.nt = len(self.logrho), len(self.yes), len(self.logtemp)
         self.dlr = self.logrho[1] - self.logrho[0]
         self.dlt = self.logtemp[1] - self.logtemp[0]
@@ -78,9 +79,13 @@ class TableEOS(EOS):
 
     def _invert_eps(self, loc, eps):
         """Devuelve (jt, xt): intervalo y fraccion en log T para eps (geometrico)."""
-        ir, iy, wr, wy = loc
-        col = self._bilinear(self.le_mono, ir, iy, wr, wy)            # (N, nt)
         target = np.log10(np.maximum(eps * C2 + self.shift, 1.0))
+        return self._invert_column(self.le_mono, loc, target)
+
+    def _invert_column(self, mono, loc, target):
+        """Busca T tal que la columna (monotona) interpolada en (rho, Ye) valga target."""
+        ir, iy, wr, wy = loc
+        col = self._bilinear(mono, ir, iy, wr, wy)                     # (N, nt)
         jt = np.clip(np.sum(col < target[:, None], axis=1) - 1, 0, self.nt - 2)
         n = np.arange(len(jt))
         c0, c1 = col[n, jt], col[n, jt + 1]
@@ -116,6 +121,19 @@ class TableEOS(EOS):
         jt, xt = self._invert_eps(loc, eps)
         p, cs2, _ = self._state(rho, loc, jt, xt)
         return p.reshape(shape), cs2.reshape(shape)
+
+    def eps_from_press(self, rho, p, ye=None):
+        """eps(rho, p, Ye) invirtiendo log p(T). En materia degenerada p apenas depende de T:
+        si p esta por debajo de p(T_min) se devuelve eps(T_min)."""
+        rho = np.atleast_1d(rho)
+        shape = rho.shape
+        rho = rho.ravel()
+        ye = None if ye is None else np.broadcast_to(ye, shape).ravel()
+        loc = self._locate(rho, ye)
+        target = np.log10(np.maximum(np.ravel(p) * units.PRESS_UNIT, 1e-300))
+        jt, xt = self._invert_column(self.lp_mono, loc, target)
+        eps = (10.0**self._interp_T(self.tab["logenergy"], loc, jt, xt) - self.shift) / C2
+        return eps.reshape(shape)
 
     def eps_cold(self, rho, ye=None):
         """Energia a la temperatura minima de la tabla (suelo para eps)."""

@@ -23,5 +23,9 @@ class EOS:
         """Energia interna minima (T=0) para una densidad dada; se usa como suelo."""
         raise NotImplementedError
 
+    def eps_from_press(self, rho, p, ye=None):
+        """Inversa de p(rho, eps): la usa la reconstruccion en presion."""
+        raise NotImplementedError
+
     def temperature(self, rho, eps, ye=None):
         return None

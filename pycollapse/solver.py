@@ -2,7 +2,7 @@
 
 Cada evaluacion del lado derecho hace:
     U -> m, X (ligadura de masa) -> primitivas (con2prim) -> contornos
-      -> alpha (ligadura del lapso) -> reconstruccion -> HLLE -> dU/dt
+      -> alpha (ligadura del lapso) -> reconstruccion -> HLLC/HLLE -> dU/dt
 La integracion temporal es Runge-Kutta SSP de 3er orden (o 2o).
 """
 import numpy as np
@@ -13,12 +13,19 @@ FOURPI = 4.0 * np.pi
 
 
 class Simulation:
-    def __init__(self, grid, eos, rho, v, eps, ye, *, limiter="mc", cfl=0.5,
-                 outer_bc="reflect", rk_order=3, riemann="hllc", rho_atm=None, atm_factor=1.01, t0=0.0):
+    def __init__(self, grid, eos, rho, v, eps, ye, *, limiter="mc", cfl=0.8,
+                 outer_bc="reflect", rk_order=2, riemann="hllc", recon="eps", rho_atm=None, atm_factor=1.01, t0=0.0):
         self.g, self.eos = grid, eos
         self.limiter, self.cfl, self.outer_bc = limiter, cfl, outer_bc
         self.rk_order = rk_order
         self.riemann = hydro.RIEMANN[riemann]
+        # variables reconstruidas: 'eps' -> (rho, v, eps, Ye); 'press' -> (rho, v, p, Ye) y
+        # eps(rho, p, Ye) con la EOS en cada interfaz
+        assert recon in ("eps", "press")
+        self.recon = recon
+        self.recon_err = 0.0        # max |p(rho, eps(p))/p - 1| en las interfaces (maximo acumulado)
+        self.recon_bad = 0          # interfaces con error > 1e-3 (acumulado)
+        self.recon_total = 0
         self.t = t0
         self.step_count = 0
         n = grid.ncell
@@ -74,12 +81,21 @@ class Simulation:
         g, eos = self.g, self.eos
         i0, i1 = g.i0, g.i1
         sl = g.phys
-        prims = [self.rho, self.v, self.eps, self.ye]
+        third = self.p if self.recon == "press" else self.eps
+        prims = [self.rho, self.v, third, self.ye]
         L, R = zip(*(hydro.reconstruct(g, q, self.limiter) for q in prims))
         L, R = list(L), list(R)
         # cotas fisicas tras la reconstruccion
         for st in (L, R):
             st[1] = np.clip(st[1], -hydro.VMAX, hydro.VMAX)
+            if self.recon == "press":
+                pf = np.maximum(st[2], 1e-30)
+                st[2] = eos.eps_from_press(st[0], pf, st[3])
+                pchk = eos.press(st[0], st[2], st[3])
+                err = np.abs(pchk / pf - 1.0)
+                self.recon_err = max(self.recon_err, float(err.max()))
+                self.recon_bad += int(np.sum(err > 1e-3))
+                self.recon_total += err.size
             st[2] = np.maximum(st[2], eos.eps_cold(st[0], st[3]))
         faces = slice(i0, i1 + 1)
         Xf = self.Xf[faces]
