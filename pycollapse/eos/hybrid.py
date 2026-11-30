@@ -14,7 +14,10 @@ from .. import units
 
 class HybridEOS(EOS):
     def __init__(self, K1_cgs=4.897e14, gamma1=1.31, gamma2=2.5, gamma_th=1.5,
-                 rho_nuc_cgs=2.0e14):
+                 rho_nuc_cgs=2.0e14, smooth=0.0):
+        """smooth > 0: Gamma pasa de Gamma_1 a Gamma_2 de forma suave (logistica en ln rho
+        de anchura `smooth`), en lugar del salto en rho_nuc. P_cold y eps_cold siguen siendo
+        termodinamicamente consistentes (eps_cold se integra numericamente)."""
         self.g1, self.g2, self.gth = gamma1, gamma2, gamma_th
         self.K1 = units.K_from_cgs(K1_cgs, gamma1)
         self.rho_nuc = units.rho_from_cgs(rho_nuc_cgs)
@@ -23,8 +26,31 @@ class HybridEOS(EOS):
         # continuidad de eps_cold en rho_nuc
         self.de = (self.K1 * self.rho_nuc**(gamma1 - 1.0)
                    * (1.0 / (gamma1 - 1.0) - 1.0 / (gamma2 - 1.0)))
+        self.smooth = smooth
+        if smooth > 0.0:
+            # ln P_cold = ln K1 + G1 x + (G2 - G1) w softplus((x - x_n)/w),  x = ln rho
+            # Gamma(x) = G1 + (G2 - G1) logistic((x - x_n)/w)
+            self.xn = np.log(self.rho_nuc)
+            x = np.linspace(np.log(self.rho_nuc) - 40.0, np.log(self.rho_nuc) + 8.0, 200001)
+            lnp = self._lnp_smooth(x)
+            f = np.exp(lnp - x)                   # P/rho; d eps = (P/rho) d ln rho
+            e0 = self.K1 * np.exp(x[0] * (gamma1 - 1.0)) / (gamma1 - 1.0)
+            self._x = x
+            self._ec = e0 + np.concatenate([[0.0], np.cumsum(0.5 * (f[1:] + f[:-1]) * np.diff(x))])
+
+    def _lnp_smooth(self, x):
+        z = (x - self.xn) / self.smooth
+        softplus = np.where(z > 30, z, np.log1p(np.exp(np.minimum(z, 30))))
+        # lejos por debajo: K1 rho^G1; lejos por encima: K1 rho_n^(G1-G2) rho^G2 = K2 rho^G2
+        return np.log(self.K1) + self.g1 * x + (self.g2 - self.g1) * self.smooth * softplus
 
     def _cold(self, rho):
+        if self.smooth > 0.0:
+            x = np.log(rho)
+            pc = np.exp(self._lnp_smooth(x))
+            ec = np.interp(x, self._x, self._ec)
+            g = self.g1 + (self.g2 - self.g1) / (1.0 + np.exp(-np.clip((x - self.xn) / self.smooth, -60, 60)))
+            return pc, ec, g
         low = rho < self.rho_nuc
         g = np.where(low, self.g1, self.g2)
         K = np.where(low, self.K1, self.K2)

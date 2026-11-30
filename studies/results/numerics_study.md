@@ -87,3 +87,32 @@ p frente a 4,51·10¹⁴ con ε; el Fortran da ~4,45·10¹⁴).
 
 **Conclusión.** `--recon press` solo es aconsejable con EOS analíticas. Con tablas, la opción por
 defecto sigue siendo reconstruir ε.
+
+## Ruido central en el rebote: PPM y otras pruebas (n = 1600, RK2 + CFL 0,8 salvo indicación)
+
+Figuras: `docs/noise_comparison_n1600.png` (ρc(t) por esquema) y `docs/noise_tests_summary.png`
+(todas las pruebas). La rugosidad es la media de |Δ²ρc| con Δt = 2 µs en [t_max − 0,3, t_max + 0,6] ms.
+
+| prueba | ¿reduce el ruido? |
+|---|---|
+| PPM (Colella & Woodward 1984, malla no uniforme, extremos estándar + aplanamiento) | No: similar a MC. Sin aplanamiento, peor |
+| Reconstruir p en vez de ε | Parcialmente (×0,6 con salto de Γ) |
+| Γ suave en ρ_nuc (`--smooth 0.1`) | Sí con MC (×0,3); no con PPM |
+| Término geométrico integrado con p reconstruido (`--geom recon`) | No |
+| minmod en r < 2 km (`--r_central 2`) | Poco (×0,7–0,8; PPM ×0,4) |
+| CFL menor (RK3 + CFL 0,2) | Sí, ×0,13–0,4, con 4× más coste |
+| minmod en toda la malla | Sí: 25–80 veces menos ruido |
+
+**Diagnóstico** (mapas espacio-temporales del ruido en ρ en los 7 km centrales). El ruido es máximo
+en las ~10 celdas centrales (hasta un 4 % con MC/PPM, frente al 0,1 % con minmod) y sale de ahí como
+ondas. Pero usar minmod solo en el centro apenas ayuda: el ruido de escala de celda lo generan
+MC/PPM en todo el núcleo en compresión, y en simetría esférica converge hacia r = 0, donde se
+amplifica. Contribuyen el salto de Γ de la EOS híbrida y el CFL alto.
+
+**Alcance.** Solo afecta al pico de ρc y a los ~0,5 ms siguientes. ρc tras el rebote (3,55–3,57·10¹⁴),
+el radio del choque y los perfiles coinciden en todos los esquemas. Con LS180, cuya transición es
+suave, el ruido es como el de minmod.
+
+**Recomendación.** Para cantidades en el rebote (ρc,max) a alta resolución, minmod, o MC/PPM con CFL
+≤ 0,4 y RK3. Para el resto, MC es lo más preciso por coste. PPM mejora la estrella TOV (amplitud de
+ρc 2,9·10⁻³ frente a 4,5·10⁻³ con MC) y es 3 veces más preciso que MC en perfiles suaves.

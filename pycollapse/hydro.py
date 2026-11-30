@@ -97,10 +97,89 @@ def _limited_slope(q, r, limiter):
     return s
 
 
-def reconstruct(grid, q, limiter):
-    """Estados a izquierda (qL) y derecha (qR) de cada interfaz j = i0 .. i1."""
-    s = _limited_slope(q, grid.r, limiter)
+def ppm_flattening(p, v, eps_shock=0.33, w1=0.75, w2=10.0):
+    """Coeficiente de aplanamiento f in [0, 1] de Colella & Woodward (1984, ap. A),
+    calculado con la presion y la velocidad: f -> 1 en choques fuertes (PPM pasa a
+    primer orden alli)."""
+    n = len(p)
+    ft = np.zeros(n)
+    j = np.arange(2, n - 2)
+    dp1 = p[j + 1] - p[j - 1]
+    dp2 = p[j + 2] - p[j - 2]
+    shock = (np.abs(dp1) / np.minimum(p[j + 1], p[j - 1]) > eps_shock) & (v[j - 1] - v[j + 1] > 0)
+    ratio = dp1 / np.where(dp2 == 0.0, 1e-300, dp2)
+    ft[j] = np.where(shock, np.clip((ratio - w1) * w2, 0.0, 1.0), 0.0)
+    f = ft.copy()
+    k = np.arange(3, n - 3)
+    s = np.where(p[k + 1] - p[k - 1] < 0.0, 1, -1)        # celda aguas arriba del choque
+    f[k] = np.maximum(ft[k], ft[k + s])
+    return f
+
+
+def _ppm(q, dx, flat=None):
+    """Valores en las caras (qminus, qplus) de cada celda con PPM en malla no uniforme
+    (Colella & Woodward 1984, ecs. 1.6-1.10).
+
+    Tratamiento de extremos estandar: si la celda es un extremo local se hace
+    constante; si la parabola tiene un extremo dentro de la celda, se ajusta el
+    valor de una cara para que la parabola sea monotona. Las celdas sin plantilla
+    completa (fantasmas exteriores) quedan constantes.
+    """
+    n = len(q)
+    qm = q.copy()
+    qp = q.copy()
+    # pendiente monotonizada (ec. 1.7-1.8), celdas 1..n-2
+    j = np.arange(1, n - 1)
+    dl, dc, dr = dx[j - 1], dx[j], dx[j + 1]
+    dqr = q[j + 1] - q[j]
+    dql = q[j] - q[j - 1]
+    da = dc / (dl + dc + dr) * ((2 * dl + dc) / (dr + dc) * dqr + (dc + 2 * dr) / (dl + dc) * dql)
+    da = np.where(dqr * dql > 0.0,
+                  np.sign(da) * np.minimum(np.abs(da), np.minimum(2 * np.abs(dql), 2 * np.abs(dqr))),
+                  0.0)
+    dam = np.zeros(n)
+    dam[j] = da
+    # valor en la cara j+1/2 (ec. 1.6), j = 1..n-3
+    j = np.arange(1, n - 2)
+    d0, d1, d2, d3 = dx[j - 1], dx[j], dx[j + 1], dx[j + 2]
+    z1 = (d0 + d1) / (2 * d1 + d2)
+    z2 = (d3 + d2) / (2 * d2 + d1)
+    face = (q[j] + d1 / (d1 + d2) * (q[j + 1] - q[j])
+            + 1.0 / (d0 + d1 + d2 + d3) * (2 * d2 * d1 / (d1 + d2) * (z1 - z2) * (q[j + 1] - q[j])
+                                           - d1 * z1 * dam[j + 1] + d2 * z2 * dam[j]))
+    c = np.arange(2, n - 2)               # celdas con ambas caras definidas
+    qp[c] = face[c - 1]                   # face[k] es la cara k+1/2 de la celda k+1 (j = k+1)
+    qm[c] = face[c - 2]
+    if flat is not None:
+        qp[c] = flat[c] * q[c] + (1 - flat[c]) * qp[c]
+        qm[c] = flat[c] * q[c] + (1 - flat[c]) * qm[c]
+    # monotonia (ec. 1.10)
+    a, am, ap = q[c], qm[c], qp[c]
+    ext = (ap - a) * (a - am) <= 0.0
+    d = ap - am
+    m6 = 6.0 * (a - 0.5 * (am + ap))
+    am_new = np.where(ext, a, np.where(d * m6 > d * d, 3 * a - 2 * ap, am))
+    ap_new = np.where(ext, a, np.where(-d * d > d * m6, 3 * a - 2 * am, ap))
+    qm[c], qp[c] = am_new, ap_new
+    return qm, qp
+
+
+def reconstruct(grid, q, limiter, flat=None, r_central=0.0):
+    """Estados a izquierda (qL) y derecha (qR) de cada interfaz j = i0 .. i1.
+
+    r_central > 0: en las celdas con |r| < r_central se usa minmod sea cual sea el
+    limitador (las celdas centrales generan ruido en el rebote con MC/PPM)."""
     j = np.arange(grid.i0, grid.i1 + 1)
+    if r_central > 0.0 and limiter != "minmod":
+        qL, qR = reconstruct(grid, q, limiter, flat)
+        mL, mR = reconstruct(grid, q, "minmod")
+        cL = np.abs(grid.r[j - 1]) < r_central      # celda a la izquierda de la cara
+        cR = np.abs(grid.r[j]) < r_central
+        return np.where(cL, mL, qL), np.where(cR, mR, qR)
+    if limiter == "ppm":
+        qm, qp = _ppm(q, grid.dr, flat)
+        return qp[j - 1], qm[j]
+    s = _limited_slope(q, grid.r, limiter)
     qL = q[j - 1] + s[j - 1] * (grid.rf[j] - grid.r[j - 1])
     qR = q[j] + s[j] * (grid.rf[j] - grid.r[j])
     return qL, qR

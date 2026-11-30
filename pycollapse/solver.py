@@ -14,7 +14,7 @@ FOURPI = 4.0 * np.pi
 
 class Simulation:
     def __init__(self, grid, eos, rho, v, eps, ye, *, limiter="mc", cfl=0.8,
-                 outer_bc="reflect", rk_order=2, riemann="hllc", recon="eps", rho_atm=None, atm_factor=1.01, t0=0.0):
+                 outer_bc="reflect", rk_order=2, riemann="hllc", recon="eps", ppm_flatten=True, geom="center", r_central=0.0, rho_atm=None, atm_factor=1.01, t0=0.0):
         self.g, self.eos = grid, eos
         self.limiter, self.cfl, self.outer_bc = limiter, cfl, outer_bc
         self.rk_order = rk_order
@@ -23,6 +23,12 @@ class Simulation:
         # eps(rho, p, Ye) con la EOS en cada interfaz
         assert recon in ("eps", "press")
         self.recon = recon
+        self.ppm_flatten = ppm_flatten
+        # termino geometrico 2 alpha p/(X r): 'center' usa p de la celda; 'recon' integra
+        # el perfil de p reconstruido entre las caras
+        assert geom in ("center", "recon")
+        self.geom = geom
+        self.r_central = r_central   # km: minmod en las celdas con r < r_central
         self.recon_err = 0.0        # max |p(rho, eps(p))/p - 1| en las interfaces (maximo acumulado)
         self.recon_bad = 0          # interfaces con error > 1e-3 (acumulado)
         self.recon_total = 0
@@ -83,7 +89,10 @@ class Simulation:
         sl = g.phys
         third = self.p if self.recon == "press" else self.eps
         prims = [self.rho, self.v, third, self.ye]
-        L, R = zip(*(hydro.reconstruct(g, q, self.limiter) for q in prims))
+        flat = None
+        if self.limiter == "ppm" and self.ppm_flatten:
+            flat = hydro.ppm_flattening(self.p, self.v)
+        L, R = zip(*(hydro.reconstruct(g, q, self.limiter, flat, self.r_central) for q in prims))
         L, R = list(L), list(R)
         # cotas fisicas tras la reconstruccion
         for st in (L, R):
@@ -110,9 +119,19 @@ class Simulation:
 
         r, a, X, m = g.r[sl], self.alpha[sl], self.X[sl], self.m[sl]
         rho, eps, p = self.rho[sl], self.eps[sl], self.p[sl]
+        if self.geom == "recon":
+            # termino geometrico integral(2 r p dr) con p lineal entre las presiones
+            # reconstruidas en las caras de la celda (coherente con los flujos)
+            pm = eos.press(R[0][:-1], R[2][:-1], R[3][:-1])   # cara izquierda de cada celda
+            pp = eos.press(L[0][1:], L[2][1:], L[3][1:])      # cara derecha
+            rl, rr = g.rf[i0:i1], g.rf[i0 + 1:i1 + 1]
+            geo = (pm * (rr**2 - rl**2)
+                   + (pp - pm) / (rr - rl) * (2.0 / 3.0 * (rr**3 - rl**3) - rl * (rr**2 - rl**2)))
+        else:
+            geo = p * g.darea[sl]
         dU[1, sl] += (-rho * (1.0 + eps) * a * X * (8.0 * np.pi * r * p + m / r**2)
                       + a * X * m * p / r**2
-                      + a * p / X * g.darea[sl] / g.vol[sl])
+                      + a / X * geo / g.vol[sl])
         return dU
 
     def compute_dt(self):

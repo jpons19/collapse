@@ -34,7 +34,8 @@ def build(args):
     if args.eos != "hybrid":
         return build_table(args)
     eos = HybridEOS(K1_cgs=args.K1, gamma1=args.gamma1, gamma2=args.gamma2,
-                    gamma_th=args.gamma_th, rho_nuc_cgs=args.rho_nuc)
+                    gamma_th=args.gamma_th, rho_nuc_cgs=args.rho_nuc,
+                    smooth=args.smooth)
     if args.model == "polytrope":
         K = units.K_from_cgs(args.K1, 4.0 / 3.0)
         rho_c = units.rho_from_cgs(args.rho_c)
@@ -58,7 +59,7 @@ def build(args):
     # el colapso se induce reduciendo Gamma_1 con K fijo: eps = eps_cold(rho; Gamma_1)
     eps = eos.eps_cold(rho)
     sim = Simulation(grid, eos, rho, v, eps, ye, limiter=args.limiter, cfl=args.cfl,
-                     riemann=args.riemann, rk_order=args.rk, recon=args.recon, outer_bc=outer, rho_atm=rho_atm, atm_factor=100.0)
+                     riemann=args.riemann, rk_order=args.rk, recon=args.recon, ppm_flatten=not args.no_flatten, geom=args.geom, r_central=args.r_central, outer_bc=outer, rho_atm=rho_atm, atm_factor=100.0)
     return sim
 
 
@@ -74,7 +75,8 @@ def build_table(args):
           f"p_tabla/p_Fortran en el centro = {p[0] / mod['p'][0]:.4f}")
     return Simulation(grid, eos, mod["rho"], mod["v"], eps, mod["ye"], limiter=args.limiter,
                       cfl=args.cfl, riemann=args.riemann, rk_order=args.rk,
-                      recon=args.recon, outer_bc="reflect")
+                      recon=args.recon, ppm_flatten=not args.no_flatten,
+                      geom=args.geom, r_central=args.r_central, outer_bc="reflect")
 
 
 def main():
@@ -91,11 +93,18 @@ def main():
     ap.add_argument("--gamma2", type=float, default=2.5)
     ap.add_argument("--gamma_th", type=float, default=1.5)
     ap.add_argument("--rho_nuc", type=float, default=2e14)
+    ap.add_argument("--smooth", type=float, default=0.0,
+                    help="anchura (en ln rho) de la transicion suave de Gamma; 0 = salto")
     ap.add_argument("--atm", type=float, default=1e-10)
-    ap.add_argument("--limiter", default="mc")
+    ap.add_argument("--limiter", default="mc", help="minmod, vanleer, mc o ppm")
     ap.add_argument("--cfl", type=float, default=0.8)
     ap.add_argument("--riemann", default="hllc", choices=["hlle", "hllc"])
     ap.add_argument("--rk", type=int, default=2, choices=[1, 2, 3])
+    ap.add_argument("--r_central", type=float, default=0.0,
+                    help="km: usar minmod en las celdas con r < r_central")
+    ap.add_argument("--geom", default="center", choices=["center", "recon"],
+                    help="termino geometrico con p del centro o con el perfil reconstruido")
+    ap.add_argument("--no_flatten", action="store_true", help="PPM sin aplanamiento en choques")
     ap.add_argument("--recon", default="eps", choices=["eps", "press"],
                     help="reconstruir eps o la presion (eps se obtiene de la EOS)")
     ap.add_argument("--tend_ms", type=float, default=200.0)

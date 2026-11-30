@@ -5,7 +5,7 @@ celda i y rf[i+1] la derecha (rf tiene ncell+1 elementos).
 """
 import numpy as np
 
-NG = 2
+NG = 3          # 3 fantasmas: PPM necesita una plantilla de 5 celdas
 
 
 class Grid:
