@@ -1,0 +1,9 @@
+plot,m(*,0),s(*,0),yr=[0,10],ytitle='s',xtitle='Mass'
+oplot,m(*,2),s(*,2)
+oplot,m(*,5),s(*,5)
+oplot,m(*,8),s(*,8)
+oplot,m(*,11),s(*,11)
+oplot,m(*,12),s(*,12)
+oplot,m(*,13),s(*,13)
+oplot,m(*,14),s(*,14)
+oplot,m(*,16),s(*,16)

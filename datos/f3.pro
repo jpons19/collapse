@@ -1,0 +1,11 @@
+plot,rad,vel(*,0),yr=[-0.2,0.2],ytitle='v/c',xtitle='R(Km)'
+oplot,rad,vel(*,1)
+oplot,rad,vel(*,2)
+oplot,rad,vel(*,5)
+oplot,rad,vel(*,8)
+oplot,rad,vel(*,10)
+oplot,rad,vel(*,12)
+oplot,rad,vel(*,13)
+oplot,rad,vel(*,14)
+oplot,rad,vel(*,15)
+oplot,rad,vel(*,16)

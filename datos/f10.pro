@@ -1,0 +1,9 @@
+plot,m(*,0),ye(*,0)+yn(*,0),yr=[0.,0.50],ytitle='Yl',xtitle='M'
+oplot,m(*,2),ye(*,2)+yn(*,2)
+oplot,m(*,4),ye(*,4)+yn(*,4)
+oplot,m(*,7),ye(*,7)+yn(*,7)
+oplot,m(*,12),ye(*,12)+yn(*,12)
+oplot,m(*,13),ye(*,13)+yn(*,13)
+oplot,m(*,14),ye(*,14)+yn(*,14)
+oplot,m(*,16),ye(*,16)+yn(*,16)
+oplot,m(*,18),ye(*,18)+yn(*,18)

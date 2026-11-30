@@ -1,0 +1,17 @@
+ *******************  phoenix PARAMETER FILe ***************************
+     PARAMETER MEANING
+ -----------------------------------------------------
+ Courant limiting factor  ---> DThFAC = 0.8
+ gravity changes          ---> EVOLM  = 1
+ Treatment of boundaries  ---> BOUNh  = 1
+ Diff. method control     ---> METh   = 2
+ EOS PARAMETERS:               EOS    = 4.
+                               GAMMA  = 1.3290000
+                               ZAT    = 6.
+                               VMUE   = 2.
+                               RHOB   = 1.850D-4
+                               SB     = 1.
+                               VELMIN = 1.D-6
+                               DENSfac= 5.d-8 
+                                      = 1.
+                                      = 1.
