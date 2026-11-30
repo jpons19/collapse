@@ -142,4 +142,9 @@ class Simulation:
         return dict(t=self.t, r=g.r[sl].copy(), rf=g.rf[g.i0:g.i1 + 1].copy(),
                     rho=self.rho[sl].copy(), v=self.v[sl].copy(), eps=self.eps[sl].copy(),
                     ye=self.ye[sl].copy(), p=self.p[sl].copy(), m=self.m[sl].copy(),
-                    alpha=self.alpha[sl].copy(), X=self.X[sl].copy())
+                    alpha=self.alpha[sl].copy(), X=self.X[sl].copy(),
+                    T=self._temperature(sl))
+
+    def _temperature(self, sl):
+        T = self.eos.temperature(self.rho[sl], self.eps[sl], self.ye[sl])
+        return np.zeros(self.g.n) if T is None else np.asarray(T).copy()

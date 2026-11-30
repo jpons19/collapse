@@ -6,6 +6,9 @@ Ejemplos:
 
   # Perfil del Fortran (sn00000), EOS hibrida con eps = eps_cold
   python run_collapse.py --model sn00000 --tend_ms 200
+
+  # Perfil del Fortran con EOS tabulada (T inicial de rapid.dat, como INITEOS)
+  python run_collapse.py --model sn00000 --eos eostables/LS180_234r_136t_50y_analmu_20091212_SVNr26.h5
 """
 import argparse
 import time
@@ -14,12 +17,22 @@ import numpy as np
 
 from pycollapse import units
 from pycollapse.eos import HybridEOS
+from pycollapse.eos.table import TableEOS
 from pycollapse.grid import Grid
 from pycollapse.initial import solve_tov, map_tov, read_fortran_model
 from pycollapse.solver import Simulation
 
 
+def read_rapid_temperature(path, n):
+    """Temperatura inicial [MeV] por celda: columna 5 de rapid.dat (ver eos.f/INITEOS)."""
+    with open(path) as f:
+        rows = [f.readline().replace("D", "E").split() for _ in range(n)]
+    return np.array([float(r[4]) for r in rows])
+
+
 def build(args):
+    if args.eos != "hybrid":
+        return build_table(args)
     eos = HybridEOS(K1_cgs=args.K1, gamma1=args.gamma1, gamma2=args.gamma2,
                     gamma_th=args.gamma_th, rho_nuc_cgs=args.rho_nuc)
     if args.model == "polytrope":
@@ -49,9 +62,25 @@ def build(args):
     return sim
 
 
+def build_table(args):
+    eos = TableEOS(args.eos)
+    if args.model == "polytrope":
+        raise SystemExit("con EOS tabulada usa un modelo snNNNNN")
+    mod = read_fortran_model(args.model)
+    grid = mod["grid"]
+    T = read_rapid_temperature(args.rapid, grid.n)
+    eps, p, _ = eos.from_temperature(mod["rho"], T, mod["ye"])
+    print(f"Modelo {args.model} con {eos.name}: n={grid.n}, R={grid.rf[grid.i1]:.0f} km; "
+          f"p_tabla/p_Fortran en el centro = {p[0] / mod['p'][0]:.4f}")
+    return Simulation(grid, eos, mod["rho"], mod["v"], eps, mod["ye"], limiter=args.limiter,
+                      cfl=args.cfl, outer_bc="reflect")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="polytrope", help="'polytrope' o ruta a un fichero snNNNNN")
+    ap.add_argument("--eos", default="hybrid", help="'hybrid' o ruta a una tabla HDF5")
+    ap.add_argument("--rapid", default="rapid.dat", help="temperaturas iniciales (EOS tabulada)")
     ap.add_argument("--n", type=int, default=400)
     ap.add_argument("--dr0", type=float, default=0.3, help="dr central [km] (malla geometrica)")
     ap.add_argument("--rmax_factor", type=float, default=1.2)
@@ -72,7 +101,7 @@ def main():
     args = ap.parse_args()
 
     sim = build(args)
-    rho_nuc = units.rho_from_cgs(args.rho_nuc)
+    rho_nuc = units.rho_from_cgs(args.rho_nuc)   # umbral para detectar el rebote
     t_end = args.tend_ms / units.MS_PER_KM
     hist, snaps = [], []
     next_snap = 0.0
