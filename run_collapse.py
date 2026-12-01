@@ -150,7 +150,7 @@ def main():
                     sim.deleptonization.active = False      # Ye congelada tras el rebote
         if d["t_ms"] >= next_snap:
             snaps.append(sim.snapshot())
-            next_snap += args.snap_ms
+            next_snap = (np.floor(d["t_ms"] / args.snap_ms) + 1.0) * args.snap_ms   # sin acumular retraso
         if sim.step_count % 2000 == 0:
             print(f"paso {sim.step_count:7d}  t={d['t_ms']:8.3f} ms  rho_c={d['rho_c']:.3e}  "
                   f"vmin={d['vmin']:+.3e}  vmax={d['vmax']:+.3e}  Mg={d['M_grav']:.4f}  "
