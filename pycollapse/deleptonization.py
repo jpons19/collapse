@@ -62,7 +62,8 @@ class YeOfRho:
         trapped = rho_cgs > self.rho_trap
         p = np.zeros_like(rho)
         if trapped.any():
-            T, _, munu = sim.eos.thermo(rho[trapped], sim.eps[sl][trapped], sim.ye[sl][trapped])
+            T, _, munu = sim.eos.thermo(rho[trapped], sim.eps_internal()[sl][trapped],
+                                        sim.ye[sl][trapped])
             p_mev = 4.0 * np.pi / 3.0 * T**4 * fermi3(munu / T) / HC_MEV_FM**3
             p[trapped] = p_mev * MEV_FM3_TO_CGS / units.PRESS_UNIT
         return p
@@ -80,7 +81,9 @@ class YeOfRho:
             return 0.0
         eos = sim.eos
         sl = sim.g.phys
-        rho, v, eps, ye = sim.rho[sl], sim.v[sl], sim.eps[sl], sim.ye[sl]
+        # con axion la EOS base trabaja con eps_int = eps - shift(theta)
+        rho, v, eps, ye = sim.rho[sl], sim.v[sl], sim.eps_internal()[sl], sim.ye[sl]
+        shift = sim.shift[sl] if sim.axion is not None else 0.0
         rho_cgs = units.rho_to_cgs(rho)
         dye = np.minimum(0.0, self.ye_fit(rho_cgs) - ye)
         if not np.any(dye < 0.0):
@@ -96,6 +99,9 @@ class YeOfRho:
             ds = 0.0
         eps_new = np.where(dye < 0.0, eos.eps_from_entropy(rho, s + ds, ye_new), eps)
         p_new, _ = eos.press_cs2(rho, eps_new, ye_new)
-        sim.U[:, sl] = hydro.prim2con(rho, v, eps_new, ye_new, p_new, sim.X[sl])
-        sim._update_aux(sim.U)
+        sim.U[:, sl] = hydro.prim2con(rho, v, eps_new + shift, ye_new, p_new, sim.X[sl])
+        if sim.axion is not None:
+            sim._update_aux(sim.U, sim.theta, sim.pi)
+        else:
+            sim._update_aux(sim.U)
         return float(-dye.min())

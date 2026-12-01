@@ -12,6 +12,10 @@ Ejemplos (desde la raiz del repositorio):
   # presion de neutrinos atrapados
   python run_collapse.py --model sn00000 --eos ls180 --yeofrho --nu_pressure
 
+  # Lo mismo con el condensado axionico (Klein-Gordon no lineal, nu_a = 6 kHz) y una
+  # semilla aleatoria |theta| <= 1e-3
+  python run_collapse.py --model sn00000 --eos ls180 --yeofrho --nu_pressure --axion 6
+
 La salida es un .npz con:
   hist      : una fila por paso, columnas HIST_COLUMNS
   t_bounce  : instante del rebote [ms] (maximo global de rho_c), NaN si no hubo rebote
@@ -28,6 +32,7 @@ from . import units
 from .deleptonization import YeOfRho
 from .eos import HybridEOS
 from .grid import Grid
+from .axion import AxionField, AxionModel, random_seed
 from .initial import map_tov, read_fortran_model, read_rapid_temperature, solve_tov
 from .solver import Simulation
 
@@ -36,7 +41,7 @@ DATA = os.path.join(ROOT, "data")
 EOS_TABLES = {"ls180": os.path.join(ROOT, "eostables",
                                     "LS180_234r_136t_50y_analmu_20091212_SVNr26.h5")}
 HIST_COLUMNS = ("t_ms", "rho_c", "vmin", "vmax", "M_grav", "M_bar", "alpha_c", "ye_c",
-                "pnu_ratio_c")
+                "pnu_ratio_c", "theta_c", "E_axion")
 
 
 def _model_path(name):
@@ -50,8 +55,32 @@ def _model_path(name):
 
 
 def _numerics(args):
-    return dict(limiter=args.limiter, cfl=args.cfl, riemann=args.riemann, rk_order=args.rk,
+    ax = args.axion is not None
+    rk = args.rk if args.rk is not None else (3 if ax else 2)     # RK2 es inestable para KG
+    cfl = args.cfl if args.cfl is not None else (0.6 if ax else 0.8)
+    return dict(limiter=args.limiter, cfl=cfl, riemann=args.riemann, rk_order=rk,
                 recon=args.recon, ppm_flatten=not args.no_flatten)
+
+
+def _axion_field(args, grid, quiet=False):
+    """Campo axionico con semilla aleatoria localizada (o None si no se pide --axion)."""
+    if args.axion is None:
+        return None
+    model = AxionModel(args.axion)
+    theta = random_seed(grid, args.theta_seed, args.seed_radius, np.random.default_rng(args.seed))
+    R = grid.rf[grid.i1]
+    sponge = (args.sponge_start * R, R, args.sponge_sigma)
+    if not quiet:
+        print(f"Axion: nu_a = {args.axion} kHz, 1/m_a = {1 / model.m_a:.2f} km, "
+              f"n_c = {model.n_c:.4f} fm^-3 (rho_c = {model.rho_c * units.RHO_UNIT:.3e} g/cc), "
+              f"semilla |theta| <= {args.theta_seed:g} en r < {args.seed_radius:g} km "
+              f"({args.seed_at}), esponja desde {sponge[0]:.0f} km", flush=True)
+    return AxionField(model, grid, theta, sponge=sponge)
+
+
+def _maybe_axion(args, grid):
+    """Campo para la construccion inicial: solo con --seed_at start."""
+    return _axion_field(args, grid) if args.seed_at == "start" else None
 
 
 def build(args):
@@ -81,8 +110,11 @@ def build(args):
               f"M={units.mass_to_msun(mod['m'][-1]):.4f} M_sun")
     # el colapso se induce reduciendo Gamma_1 con K fijo: eps = eps_cold(rho; Gamma_1)
     eps = eos.eps_cold(rho)
+    ax = _maybe_axion(args, grid)
+    if ax is not None:
+        eps = eps + ax.model.eps_shift(ax.theta[grid.phys])
     return Simulation(grid, eos, rho, v, eps, ye, outer_bc=outer, rho_atm=atm,
-                      atm_factor=100.0, **_numerics(args))
+                      atm_factor=100.0, axion=ax, **_numerics(args))
 
 
 def _build_table(args):
@@ -102,8 +134,11 @@ def _build_table(args):
           f"p_tabla/p_modelo en el centro = {p[0] / mod['p'][0]:.4f}")
     delep = (YeOfRho(entropy=not args.no_entropy, nu_pressure=args.nu_pressure)
              if args.yeofrho else None)
+    ax = _maybe_axion(args, grid)
+    if ax is not None:
+        eps = eps + ax.model.eps_shift(ax.theta[grid.phys])
     return Simulation(grid, eos, mod["rho"], mod["v"], eps, mod["ye"], outer_bc="reflect",
-                      deleptonization=delep, **_numerics(args))
+                      deleptonization=delep, axion=ax, **_numerics(args))
 
 
 def parser():
@@ -135,11 +170,27 @@ def parser():
                    help="presion de neutrinos atrapados (rho > 2e12 g/cc)")
     d.add_argument("--no_entropy", action="store_true",
                    help="desleptonizar a entropia constante (sin ds de los neutrinos que escapan)")
+    x = ap.add_argument_group("axion (Klein-Gordon no lineal)")
+    x.add_argument("--axion", type=float, default=None, metavar="NU_A",
+                   help="activar el campo axionico con masa nu_a [kHz]")
+    x.add_argument("--theta_seed", type=float, default=1e-3,
+                   help="amplitud de la semilla aleatoria de theta (uniforme en [-A, A])")
+    x.add_argument("--seed", type=int, default=1, help="semilla del generador aleatorio")
+    x.add_argument("--seed_radius", type=float, default=30.0,
+                   help="radio [km] de la semilla: factor exp(-(r/R_s)^4)")
+    x.add_argument("--seed_at", default="critical", choices=["start", "critical"],
+                   help="activar el campo (con su semilla) al principio, o cuando el centro "
+                        "supera n_c por primera vez (por defecto: antes theta = 0 no evoluciona)")
+    x.add_argument("--sponge_start", type=float, default=0.6,
+                   help="inicio de la esponja del campo, en fraccion del radio de la malla")
+    x.add_argument("--sponge_sigma", type=float, default=0.05,
+                   help="amortiguamiento maximo de la esponja [1/km]")
     n = ap.add_argument_group("metodo numerico")
     n.add_argument("--limiter", default="mc", choices=["minmod", "vanleer", "mc", "ppm", "none"])
     n.add_argument("--riemann", default="hllc", choices=["hlle", "hllc"])
-    n.add_argument("--rk", type=int, default=2, choices=[1, 2, 3], help="orden del Runge-Kutta SSP")
-    n.add_argument("--cfl", type=float, default=0.8)
+    n.add_argument("--rk", type=int, default=None, choices=[1, 2, 3],
+                   help="orden del Runge-Kutta SSP (2 por defecto; 3 con --axion)")
+    n.add_argument("--cfl", type=float, default=None, help="0.8 por defecto; 0.6 con --axion")
     n.add_argument("--recon", default="eps", choices=["eps", "press"],
                    help="reconstruir eps, o p y obtener eps con la EOS (no recomendado con tablas)")
     n.add_argument("--no_flatten", action="store_true", help="PPM sin aplanamiento en choques")
@@ -153,7 +204,8 @@ def parser():
     return ap
 
 
-def run(sim, tend_ms=400.0, post_bounce_ms=20.0, snap_ms=1.0, rho_bounce_cgs=2e14, quiet=False):
+def run(sim, tend_ms=400.0, post_bounce_ms=20.0, snap_ms=1.0, rho_bounce_cgs=2e14, quiet=False,
+        attach=None):
     """Evoluciona sim hasta tend_ms o post_bounce_ms despues del rebote.
 
     Devuelve (hist, t_bounce, snaps). El rebote se detecta cuando rho_c, tras superar
@@ -170,7 +222,17 @@ def run(sim, tend_ms=400.0, post_bounce_ms=20.0, snap_ms=1.0, rho_bounce_cgs=2e1
     while sim.t < t_end:
         sim.step()
         d = sim.diagnostics()
-        hist.append([d[k] for k in HIST_COLUMNS[:7]] + [sim.ye[sim.g.i0], sim.pnu_ratio_c])
+        if attach is not None:
+            field = attach(sim)
+            if field is not None:
+                sim.attach_axion(field)
+                attach = None
+                d = sim.diagnostics()
+                if not quiet:
+                    print(f"*** campo axionico activado en t = {d['t_ms']:.3f} ms "
+                          f"(rho_c = {d['rho_c']:.3e} g/cc > n_c)", flush=True)
+        hist.append([d[k] for k in HIST_COLUMNS[:7]] + [sim.ye[sim.g.i0], sim.pnu_ratio_c,
+                                                        d.get("theta_c", 0.0), d.get("E_axion", 0.0)])
         rc = sim.rho[sim.g.i0]
         if t_bounce is None and rc > rho_b:
             if rc > rho_max:
@@ -189,7 +251,8 @@ def run(sim, tend_ms=400.0, post_bounce_ms=20.0, snap_ms=1.0, rho_bounce_cgs=2e1
             print(f"paso {sim.step_count:7d}  t={d['t_ms']:8.3f} ms  rho_c={d['rho_c']:.3e}  "
                   f"vmin={d['vmin']:+.3e}  vmax={d['vmax']:+.3e}  Mg={d['M_grav']:.4f}  "
                   f"alpha_c={d['alpha_c']:.3f}  c2p_fail={sim.c2p_failures}  "
-                  f"cpu={time.time() - cpu0:.0f}s", flush=True)
+                  + (f"theta_c={d['theta_c']:+.3e}  E_ax={d['E_axion']:.2e}  " if sim.axion else "")
+                  + f"cpu={time.time() - cpu0:.0f}s", flush=True)
     snaps.append(sim.snapshot())
     H = np.array(hist)
     if t_bounce is not None:
@@ -208,8 +271,14 @@ def main(argv=None):
     args = parser().parse_args(argv)
     cpu0 = time.time()
     sim = build(args)
+    attach = None
+    if args.axion is not None and args.seed_at == "critical":
+        rho_crit = AxionModel(args.axion).rho_c
+
+        def attach(s):
+            return _axion_field(args, s.g, args.quiet) if s.rho[s.g.i0] > rho_crit else None
     hist, t_bounce, snaps = run(sim, args.tend_ms, args.post_bounce_ms, args.snap_ms,
-                                args.rho_nuc, args.quiet)
+                                args.rho_nuc, args.quiet, attach)
     if t_bounce is not None:
         print(f"rebote: t_b = {t_bounce:.3f} ms, rho_c,max = {hist[:, 1].max():.3e} g/cc")
     else:

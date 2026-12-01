@@ -81,6 +81,16 @@ class Simulation:
         self._update_aux(self.U, getattr(self, "theta", None), getattr(self, "pi", None))
 
     # ------------------------------------------------------------------
+    def attach_axion(self, field, rk_order=3, cfl=0.6):
+        """Activa el campo axionico en mitad de la evolucion (p. ej. cuando el centro supera n_c).
+
+        La energia de interaccion de la semilla se descuenta de eps a U fijo, de modo que la
+        presion del fluido no cambia (el desplazamiento es ~beta theta^2 / 8, despreciable)."""
+        self.axion = field
+        self.theta, self.pi = field.theta, field.pi
+        self.rk_order, self.cfl = rk_order, cfl
+        self._update_aux(self.U, self.theta, self.pi)
+
     def _shift(self, theta):
         """Desplazamiento de eps por la energia de interaccion con el axion (0 sin axion)."""
         return self.axion.model.eps_shift(theta) if self.axion is not None else 0.0
@@ -113,7 +123,8 @@ class Simulation:
         rho, v, eps, ye, p, cs2, nbad = hydro.con2prim(
             eos_c, U[:, sl], X[sl], self.p[sl])
         if self.rho_atm is not None:
-            atm = rho < self.atm_factor * self.rho_atm
+            # atmosfera: densidad baja o conversion fallida (NaN) en celdas casi vacias
+            atm = ~(rho >= self.atm_factor * self.rho_atm) | ~np.isfinite(v) | ~np.isfinite(eps)
             if atm.any():
                 eos_a = ShiftedEOS(eos, shift[sl][atm]) if ax is not None else eos
                 rho[atm] = self.rho_atm
@@ -258,6 +269,8 @@ class Simulation:
             M_bar=units.mass_to_msun(FOURPI * np.sum(self.U[0, sl] * g.vol[sl])),
             alpha_c=self.alpha[g.i0],
             theta_c=self.theta[g.i0] if self.axion is not None else 0.0,
+            E_axion=(units.mass_to_msun(FOURPI * np.sum(self.ea * g.vol[sl]))
+                     if self.axion is not None else 0.0),
         )
 
     def snapshot(self):
@@ -271,6 +284,10 @@ class Simulation:
                     theta=self.theta[sl].copy() if self.axion is not None else np.zeros(g.n),
                     pi=self.pi[sl].copy() if self.axion is not None else np.zeros(g.n))
 
+    def eps_internal(self):
+        """eps sin la energia de interaccion con el axion (la que entiende la EOS base)."""
+        return self.eps - self.shift if self.axion is not None else self.eps
+
     def _temperature(self, sl):
-        T = self.eos.temperature(self.rho[sl], self.eps[sl], self.ye[sl])
+        T = self.eos.temperature(self.rho[sl], self.eps_internal()[sl], self.ye[sl])
         return np.zeros(self.g.n) if T is None else np.asarray(T).copy()

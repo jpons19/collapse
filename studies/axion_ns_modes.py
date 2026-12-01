@@ -46,7 +46,7 @@ def build(a):
         ax = AxionField(model, grid, theta, pi0, sponge=(r_end, rmax, a.sigma))
     sim = Simulation(grid, eos, rho, v, eps, np.full(grid.n, 0.5), limiter=a.limiter,
                      riemann="hllc", rk_order=a.rk, cfl=a.cfl, outer_bc="outflow",
-                     rho_atm=rho_atm, atm_factor=10.0, axion=ax)
+                     rho_atm=rho_atm, atm_factor=a.atm_factor, axion=ax)
     info = dict(star=a.star, nu_a=nu, R=R, M=meta["M_msun"], ncell=grid.n, rmax=rmax,
                 dr_min=float(grid.dr[grid.phys].min()))
     return sim, info
@@ -109,7 +109,9 @@ def main():
     ap.add_argument("--piamp", type=float, default=0.0, help="pulso inicial en Pi")
     ap.add_argument("--pi_r", type=float, default=5.0)
     ap.add_argument("--pi_w", type=float, default=2.0)
-    ap.add_argument("--atm", type=float, default=1e-11)
+    ap.add_argument("--atm", type=float, default=1e-9, help="densidad de la atmosfera / rho_c")
+    ap.add_argument("--atm_factor", type=float, default=100.0,
+                    help="celdas con rho < atm_factor * rho_atm pasan a atmosfera en reposo")
     ap.add_argument("--gamma_th", type=float, default=2.0)
     ap.add_argument("--limiter", default="mc")
     ap.add_argument("--rk", type=int, default=3)
