@@ -165,16 +165,22 @@ class AxionField:
         return -a / Xc * q * self.psi_cells(theta), q * a * pi[sl] / Xc
 
 
-def random_seed(grid, amp, radius, rng, smooth_cells=3):
-    """Semilla aleatoria de theta en las celdas fisicas: ruido uniforme en [-1, 1] suavizado
-    con una media movil de `smooth_cells`, normalizado a amplitud maxima `amp` y limitado a
-    r < radius con el factor exp(-(r/radius)^4)."""
-    r = grid.r[grid.phys]
-    u = rng.uniform(-1.0, 1.0, grid.n)
+def random_seed(grid, amp, radius, rng, smooth_cells=3, dr_ref=0.3):
+    """Semilla aleatoria de theta en las celdas fisicas, independiente de la resolucion.
+
+    Ruido uniforme en [-1, 1] sobre una rejilla de referencia fija (paso dr_ref km), suavizado
+    con una media movil de `smooth_cells` puntos, limitado a r < radius con el factor
+    exp(-(r/radius)^4), normalizado a amplitud maxima `amp` e interpolado a la malla.
+    """
+    r_ref = np.arange(0.0, 3.0 * radius + dr_ref, dr_ref) + 0.5 * dr_ref
+    u = rng.uniform(-1.0, 1.0, r_ref.size)
     if smooth_cells > 1:
         u = np.convolve(u, np.ones(smooth_cells) / smooth_cells, mode="same")
-    u *= np.exp(-(r / radius)**4)
-    return amp * u / np.abs(u).max()
+    u *= np.exp(-(r_ref / radius)**4)
+    if amp == 0.0:
+        return np.zeros(grid.n)
+    u = amp * u / np.abs(u).max()
+    return np.interp(grid.r[grid.phys], r_ref, u, right=0.0)
 
 
 def load_s1_star(path, eos, model, grid, rho_atm):

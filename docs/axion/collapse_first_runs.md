@@ -97,3 +97,44 @@ Figura: `collapse_axion12_seeds.png`.
 * **Lo que sí depende de la semilla:** el instante de formación y, en ~8 %, la densidad central
   tras el rebote (4,7 frente a 5,1·10¹⁴ g/cm³), que además oscila a 11,5 kHz. El ρ_c,max del
   rebote (7,2·10¹⁴) es el mismo.
+
+## Comprobación de resolución (n = 400, 800, 1600; dr₀ = 0,3, 0,15, 0,075 km)
+
+```bash
+python run_collapse.py --axion 12 --n 1600 --dr0 0.075 --post_bounce_ms 15 --snap_ms 0.05 --out res_nu12_n1600.npz
+python -m studies.axion_resolution docs/axion/collapse_axion_resolution.png <dir>
+```
+
+La semilla es ahora independiente de la resolución: se genera sobre una rejilla fija de 0,3 km y
+se interpola a cada malla. Tiempos de CPU: n = 400 ~170 s, n = 800 ~330 s y n = 1600 ~850 s
+(con 6 procesos en 4 núcleos).
+
+| ν_a | n | t_b [ms] | ρ_c,max | ρ_c (t_b+10–15 ms) | θ_c final | picos θ_c [kHz] | picos ρ_c [kHz] |
+|---|---|---|---|---|---|---|---|
+| 6 | 400 | 47,973 | 5,30·10¹⁴ | 3,582·10¹⁴ | −0,35 | 2,34 | 4,67; 9,46; 13,7 |
+| 6 | 800 | (48,695)* | 5,13·10¹⁴ | 3,586·10¹⁴ | −0,31 | 2,34 | 4,67 |
+| 6 | 1600 | 47,986 | 6,58·10¹⁴ | 3,583·10¹⁴ | +0,29 | 2,33 | 4,64 |
+| 12 | 400 | 47,923 | 7,22·10¹⁴ | 4,720·10¹⁴ | 3,117 | banda ~45–47 | 11,49; 11,83; 23,0 |
+| 12 | 800 | 47,920 | 7,46·10¹⁴ | 4,724·10¹⁴ | 3,135 | banda ~46–47 | 11,51; 11,84; 23,0 |
+| 12 | 1600 | 47,910 | 8,99·10¹⁴ | 4,711·10¹⁴ | 3,188 | banda ~46–47 | 11,51; 11,84; 23,0 |
+
+\* t_b es el instante del máximo global de ρ_c; con n = 800 un pico de ruido posterior al rebote
+supera al del rebote.
+
+**Convergido, y por tanto físico:**
+* **ν_a = 6:** el modo ligado del campo a 2,33–2,34 kHz, la respuesta del fluido a 4,64–4,67 kHz y
+  sus armónicos (~9,4; 14; 18,7 kHz), y ρ_c tras el rebote (3,58·10¹⁴ g/cm³).
+* **ν_a = 12:** las dos líneas por debajo de ν_a (11,51 y 11,84 kHz), que modulan ρ_c
+  linealmente; la banda del condensado con máximo en ~46 kHz (masa efectiva); ρ_c tras el
+  rebote (4,72·10¹⁴ g/cm³); θ_c → π, y el instante del rebote.
+
+**No convergido, y por tanto numérico:**
+* **Componentes de frecuencia decreciente** de los espectrogramas: su escala de tiempo crece con
+  la resolución. A igual t − t_b, la frecuencia es mayor con la malla más fina, y con n = 1600
+  quedan muy pocas ramas. Es coherente con ondas de longitud de onda corta (cerca de la escala de
+  la celda) que viajan con la velocidad de grupo de la dispersión numérica del Laplaciano
+  discreto, excitadas por el estallido de la formación. No son física.
+* **Ramas espurias en los espectros:** con ν_a = 12, la cola de 15–35 kHz del espectro de θ_c y
+  la joroba de 17–30 kHz en ρ_c bajan uno o dos órdenes de magnitud al refinar.
+* **ρ_c,max en el rebote** (5,1–9,0·10¹⁴): es el ruido central del limitador MC, que crece con la
+  resolución (ver `studies/results/numerics_study.md`). No es un efecto del axión.
