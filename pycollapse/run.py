@@ -34,7 +34,7 @@ from .deleptonization import YeOfRho
 from .eos import HybridEOS
 from .grid import Grid
 from .axion import AxionField, AxionModel, random_seed
-from .initial import map_tov, read_fortran_model, read_rapid_temperature, solve_tov
+from .initial import map_tov, read_fortran_model, read_rapid_temperature, remap_model, solve_tov
 from .solver import Simulation
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -53,6 +53,27 @@ def _model_path(name):
     if os.path.exists(p):
         return p
     raise SystemExit(f"no encuentro el modelo inicial '{name}' (ni en {DATA})")
+
+
+def _model_grid(args, mod, T=None):
+    """Malla para un modelo snNNNNN: la suya, o (con --r_uniform) uniforme de paso --dr0
+    hasta --r_uniform y --n celdas geometricas hasta el mismo radio exterior."""
+    if not args.r_uniform:
+        rm = dict(rho=mod["rho"], v=mod["v"], ye=mod["ye"], eps=mod["eps"], p=mod["p"])
+        if T is not None:
+            rm["T"] = T
+        return mod["grid"], rm
+    g0 = mod["grid"]
+    R = g0.rf[g0.i1]
+    grid = Grid.uniform_geometric(args.r_uniform, args.dr0, R, args.n)
+    rm = remap_model(mod, grid, T)
+    mb0 = np.sum(mod["rho"] * g0.vol[g0.phys])
+    mb1 = np.sum(rm["rho"] * grid.vol[grid.phys])
+    dr = np.diff(grid.rf[grid.i0:grid.i1 + 1])
+    print(f"Malla remapeada: {grid.n} celdas (dr = {args.dr0:g} km hasta {args.r_uniform:g} km, "
+          f"{args.n} geometricas hasta {R:.0f} km, dr exterior {dr[-1]:.1f} km); "
+          f"cambio de la masa en reposo {mb1 / mb0 - 1:+.1e}")
+    return grid, rm
 
 
 def _numerics(args):
@@ -108,8 +129,8 @@ def build(args):
         outer, atm = "outflow", rho_atm
     else:
         mod = read_fortran_model(_model_path(args.model))
-        grid = mod["grid"]
-        rho, v, ye = mod["rho"], mod["v"], mod["ye"]
+        grid, rm = _model_grid(args, mod)
+        rho, v, ye = rm["rho"], rm["v"], rm["ye"]
         outer, atm = "reflect", None
         print(f"Modelo inicial {args.model}: n={grid.n}, R={grid.rf[grid.i1]:.0f} km, "
               f"M={units.mass_to_msun(mod['m'][-1]):.4f} M_sun")
@@ -136,17 +157,17 @@ def _build_table(args):
     if args.model == "polytrope":
         raise SystemExit("con EOS tabulada usa un modelo snNNNNN (p. ej. --model sn00000)")
     mod = read_fortran_model(_model_path(args.model))
-    grid = mod["grid"]
-    T = read_rapid_temperature(_model_path(args.rapid), grid.n)
-    eps, p, _ = eos.from_temperature(mod["rho"], T, mod["ye"])
+    T = read_rapid_temperature(_model_path(args.rapid), mod["n"])
+    grid, rm = _model_grid(args, mod, T)
+    eps, p, _ = eos.from_temperature(rm["rho"], rm["T"], rm["ye"])
     print(f"Modelo inicial {args.model} con {eos.name}: n={grid.n}, R={grid.rf[grid.i1]:.0f} km; "
-          f"p_tabla/p_modelo en el centro = {p[0] / mod['p'][0]:.4f}")
+          f"p_tabla/p_modelo en el centro = {p[0] / rm['p'][0]:.4f}")
     delep = (YeOfRho(entropy=not args.no_entropy, nu_pressure=args.nu_pressure)
              if args.yeofrho else None)
     ax = _maybe_axion(args, grid)
     if ax is not None:
         eps = eps + ax.model.eps_shift(ax.theta[grid.phys])
-    return Simulation(grid, eos, mod["rho"], mod["v"], eps, mod["ye"], outer_bc="reflect",
+    return Simulation(grid, eos, rm["rho"], rm["v"], eps, rm["ye"], outer_bc="reflect",
                       deleptonization=delep, axion=ax, **_numerics(args))
 
 
@@ -159,11 +180,12 @@ def parser():
                    help="'hybrid', 'ls180' o ruta a una tabla HDF5 de stellarcollapse.org")
     g.add_argument("--rapid", default="rapid.dat",
                    help="temperaturas iniciales para la EOS tabulada (busca tambien en data/)")
-    g.add_argument("--n", type=int, default=400, help="celdas (solo modelo politropico)")
+    g.add_argument("--n", type=int, default=400,
+                   help="celdas del politropo; con --r_uniform, celdas geometricas exteriores")
     g.add_argument("--dr0", type=float, default=0.3, help="dr central [km] (malla geometrica)")
     g.add_argument("--r_uniform", type=float, default=None,
                    help="malla uniforme de paso dr0 hasta este radio [km] y geometrica fuera "
-                        "(con --n celdas exteriores); util para nu_a alto")
+                        "(con --n celdas exteriores); tambien remapea los modelos snNNNNN")
     g.add_argument("--rmax_factor", type=float, default=1.2, help="radio de la malla / radio estelar")
     g.add_argument("--rho_c", type=float, default=1e10, help="densidad central inicial [g/cc]")
     g.add_argument("--atm", type=float, default=1e-10, help="densidad de la atmosfera / rho_c")

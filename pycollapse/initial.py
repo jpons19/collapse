@@ -86,6 +86,23 @@ def read_fortran_model(path):
                 p=p, v=vel, ye=ye)
 
 
+def remap_model(mod, grid, T=None):
+    """Interpola un perfil snNNNNN (y su temperatura) a otra malla.
+
+    rho y T se interpolan en log, Ye y v linealmente, en funcion del radio de los centros de
+    celda (por debajo del primer centro se toma el valor central; por encima del ultimo, el
+    del borde). Devuelve dict con rho, v, ye, eps, p (los dos ultimos solo como referencia,
+    interpolados igual) y T si se da.
+    """
+    r_old, r = mod["rad"], grid.r[grid.phys]
+    li = lambda q: np.exp(np.interp(r, r_old, np.log(q)))
+    out = dict(rho=li(mod["rho"]), v=np.interp(r, r_old, mod["v"]), ye=np.interp(r, r_old, mod["ye"]),
+               eps=np.interp(r, r_old, mod["eps"]), p=li(mod["p"]))
+    if T is not None:
+        out["T"] = li(T)
+    return out
+
+
 def read_rapid_temperature(path, n):
     """Temperatura inicial [MeV] de las n primeras celdas (quinta columna de rapid.dat)."""
     with open(path) as f:
