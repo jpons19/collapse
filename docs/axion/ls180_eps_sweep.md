@@ -29,6 +29,8 @@ python -m studies.axion_compare docs/axion/ls180_compare_eps.png e_0.01.npz:"ε 
 onda de sus modos) con x = ρ_c/ρ(n_c) tras el rebote. Para que esté resuelta hace falta
 dr ≲ 1/(3 m_eff).
 
+Animación de ε = 0,1, 0,01 y 0,001: `ls180_eps_anim.gif` (`scripts/animate_axion.py ... --abs`).
+
 Figura: `ls180_compare_eps.png` (ρ_c, |θ_c|, E_axión, ΔM_grav frente a t, y perfiles finales de θ
 y ρ).
 
