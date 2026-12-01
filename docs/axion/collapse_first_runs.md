@@ -149,8 +149,10 @@ Figuras: `compare_eps.png` y `compare_nu.png`.
 | caso | n_c → ρ crítica | activación | t_b | ρ_c (t_b+10–15) | θ_c final | R(x>1) | R(\|θ\|>π/2) | E_axión final | ΔM_grav |
 |---|---|---|---|---|---|---|---|---|---|
 | sin axión | — | — | 47,97 | 3,57·10¹⁴ | — | — | — | — | — |
+| ε = 0,001 | 6,7·10¹¹ g/cm³ | −1,53 ms | 44,08 | **2,5·10¹²** | π | 54 km | 54 km | 8,9·10⁻³ M☉ | −6,7·10⁻⁵ |
 | ε = 0,01 | 6,7·10¹² g/cm³ | −0,96 ms | 47,16 | 2,12·10¹⁴ | π | 19,9 km | 19,9 km | 5,6·10⁻³ M☉ | −2,5·10⁻⁴ |
 | ε = 0,1 | 6,7·10¹³ | −0,51 | 47,92 | 4,72·10¹⁴ | π | 8,7 | 8,3 | 7,0·10⁻³ | −1,5·10⁻³ |
+| ε = 0,2 | 1,3·10¹⁴ | −0,57 | 48,14 | 5,33·10¹⁴ | 2,89 | 8,0 | 6,5 | 6,0·10⁻³ | −3,4·10⁻⁴ |
 | ε = 0,3 | 2,0·10¹⁴ | −0,33 | 47,97 | 3,56·10¹⁴ | **0 (no condensa)** | 7,2 | 0 | 3·10⁻⁹ | ~0 |
 | ν_a = 12 (n = 1600) | 6,7·10¹³ | −0,51 | 47,91 | 4,71·10¹⁴ | π | 8,8 | 8,5 | 6,6·10⁻³ | −1,9·10⁻³ |
 | ν_a = 24 | 6,7·10¹³ | −0,37 | 47,77 | 4,18·10¹⁴ | −π | 8,9 | 8,9 | 5,0·10⁻³ | −5,3·10⁻⁴ |
@@ -176,3 +178,28 @@ Interpretaciones, aún sin comprobar:
   1/m_eff ≈ 0,3 y 0,24 km) queda resuelta con solo 3–4 celdas, incluso con n = 1600. Las
   oscilaciones de ρ_c en esos casos y los picos de ρ_c,max (hasta 2,3·10¹⁵ g/cm³) no son fiables
   sin una prueba con más resolución.
+
+### ε = 0,2 y 0,001 (ampliación del barrido)
+
+* **ε = 0,2:** el condensado es más pequeño (|θ| > π/2 hasta 6,5 km) y θ_c = 2,89 no llega a π,
+  porque está cerca del umbral. ρ_c tras el rebote es el más alto del barrido (5,3·10¹⁴ g/cm³).
+  Entre 0,2 y 0,3 el condensado deja de formarse.
+* **ε = 0,001:** el condensado se forma ya a 6,7·10¹¹ g/cm³, 1,5 ms antes del rebote, en una
+  región de ~55 km. El colapso se detiene casi en la densidad nuclear (ρ_c,max = 2,9·10¹⁴), el
+  núcleo se expande (ρ_c = 2,5·10¹² g/cm³ al final) y el perfil de densidad queda invertido
+  (máximo a ~10 km).
+* **Balance de energía al final** (energía liberada al condensar = ∫ n σ_N [1 − g(θ)] dV, frente
+  a la energía del campo):
+
+  | ε | liberada | campo | ΔM_grav |
+  |---|---|---|---|
+  | 0,001 | 2,7·10⁻² M☉ | 8,9·10⁻³ | −7·10⁻⁵ |
+  | 0,01 | 1,7·10⁻² | 5,6·10⁻³ | −2,5·10⁻⁴ |
+  | 0,1 | 1,15·10⁻² | 7,0·10⁻³ | −1,5·10⁻³ |
+  | 0,2 | 6,9·10⁻³ | 6,0·10⁻³ | −3,4·10⁻⁴ |
+
+  M_grav se conserva, así que la diferencia vuelve al fluido. Con ε = 0,001 son ~5·10⁵² erg,
+  comparables a la energía de ligadura de la protoestrella, lo que explica la expansión del
+  núcleo. Es coherente con las ecuaciones, pero es un régimen extremo y la EOS híbrida (Γ₁ = 1,31,
+  casi marginal) puede exagerarlo. **Hay que contrastarlo con la EOS tabulada antes de tomarlo
+  como resultado físico.**

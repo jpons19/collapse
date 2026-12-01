@@ -96,7 +96,11 @@ def build(args):
         tov = solve_tov(K, 4.0 / 3.0, rho_c, dr=1e-2)
         print(f"Modelo inicial: politropo Gamma=4/3, M = {units.mass_to_msun(tov['M']):.4f} M_sun, "
               f"R = {tov['R']:.1f} km")
-        grid = Grid.geometric(args.n, args.rmax_factor * tov["R"], args.dr0)
+        if args.r_uniform:
+            # uniforme (dr0) hasta r_uniform y geometrica fuera con n celdas mas
+            grid = Grid.uniform_geometric(args.r_uniform, args.dr0, args.rmax_factor * tov["R"], args.n)
+        else:
+            grid = Grid.geometric(args.n, args.rmax_factor * tov["R"], args.dr0)
         rho_atm = args.atm * rho_c
         rho, _ = map_tov(grid, tov, rho_atm)
         ye = np.full(grid.n, 0.5)
@@ -153,6 +157,9 @@ def parser():
                    help="temperaturas iniciales para la EOS tabulada (busca tambien en data/)")
     g.add_argument("--n", type=int, default=400, help="celdas (solo modelo politropico)")
     g.add_argument("--dr0", type=float, default=0.3, help="dr central [km] (malla geometrica)")
+    g.add_argument("--r_uniform", type=float, default=None,
+                   help="malla uniforme de paso dr0 hasta este radio [km] y geometrica fuera "
+                        "(con --n celdas exteriores); util para nu_a alto")
     g.add_argument("--rmax_factor", type=float, default=1.2, help="radio de la malla / radio estelar")
     g.add_argument("--rho_c", type=float, default=1e10, help="densidad central inicial [g/cc]")
     g.add_argument("--atm", type=float, default=1e-10, help="densidad de la atmosfera / rho_c")
