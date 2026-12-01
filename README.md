@@ -172,7 +172,7 @@ python scripts/animate_axion.py ax.gif ax.npz "12 kHz"
 ```
 
 ```bash
-python -m studies.axion_compare fig.png a.npz:"A" b.npz:"B" [--abs]
+python -m studies.axion_compare fig.png a.npz:"A" b.npz:"B" [--abs] [--title T]
 ```
 
 * **Activación del campo:** cuando el centro supera n_c, con una semilla aleatoria |θ| ≤ 10⁻³
@@ -182,6 +182,8 @@ python -m studies.axion_compare fig.png a.npz:"A" b.npz:"B" [--abs]
 
 Validación con los modos radiales de una estrella de neutrones: [docs/axion/validation_modes.md](docs/axion/validation_modes.md).
 Colapsos, barridos en ε y ν_a y resolución: [docs/axion/collapse_first_runs.md](docs/axion/collapse_first_runs.md).
+Malla y resolución con LS180: [docs/axion/grid_convergence.md](docs/axion/grid_convergence.md).
+Barrido en ε con LS180: [docs/axion/ls180_eps_sweep.md](docs/axion/ls180_eps_sweep.md).
 
 ## Validación (resumen)
 

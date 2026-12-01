@@ -214,6 +214,11 @@ Interpretaciones, aún sin comprobar:
 
 ### ε = 0,003 y 0,0005: el condensado detiene el colapso
 
+> **Aviso (2026-12-01):** con ε ≤ 0,003 la escala del condensado, 1/m_eff ≈ 0,1–0,2 km, es menor
+> que la celda central (0,3 km), así que estos casos, y probablemente también ε = 0,001, **no
+> están resueltos**. Con LS180 y dr_c = 0,5 km, ε = 0,001 acaba en NaN. Hay que tomarlos como
+> cualitativos; ver [ls180_eps_sweep.md](ls180_eps_sweep.md).
+
 `python -m studies.axion_compare FIG.png ... --abs` compara en tiempo absoluto (necesario porque
 ε = 0,0005 no rebota).
 

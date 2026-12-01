@@ -1,6 +1,6 @@
 """Comparacion de colapsos con axion (salidas de run_collapse.py --axion ...).
 
-    python -m studies.axion_compare FIG.png a.npz:"etiqueta A" b.npz:"etiqueta B" ... [--abs]
+    python -m studies.axion_compare FIG.png a.npz:"etiqueta A" b.npz:"etiqueta B" ... [--abs] [--title T]
 
 --abs: eje de tiempos absoluto (necesario si alguna ejecucion no tiene rebote).
 
@@ -43,8 +43,14 @@ def load(path):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "--abs"]
-    absolute = "--abs" in sys.argv
+    argv = sys.argv[1:]
+    title = "Colapso con axión dinámico: comparación"
+    if "--title" in argv:
+        k = argv.index("--title")
+        title = argv[k + 1]
+        del argv[k:k + 2]
+    args = [a for a in argv if a != "--abs"]
+    absolute = "--abs" in argv
     out = args[0]
     items = [a.split(":", 1) for a in args[1:]]
     runs = [(load(p), lab) for p, lab in items]
@@ -69,7 +75,12 @@ def main():
         ax[1, 1].semilogx(R["r"], R["theta"], color=c, lw=1.4)
         ax[1, 2].loglog(R["r"], R["rho"], color=c, lw=1.4)
         ax[1, 2].axhline(R["rho_crit"], color=c, ls="--", lw=0.8)
-    xl, xlab = ((42, 65), "t [ms]") if absolute else ((-2, 15), "t − t_b [ms]")
+    if absolute:
+        t_on = np.nanmin([R["t_on"] for R, _ in runs])
+        t_end = max(R["h"][-1, 0] for R, _ in runs)
+        xl, xlab = (t_on - 3.0, t_end), "t [ms]"
+    else:
+        xl, xlab = (-2, 15), "t − t_b [ms]"
     xl3 = xl if absolute else (-3, 15)
     ax[0, 0].set(xlim=xl, ylim=(0, 12), xlabel=xlab, ylabel="ρ_c [10¹⁴ g/cm³]")
     ax[0, 0].legend(fontsize=8)
@@ -84,7 +95,7 @@ def main():
                  ylabel="ρ final [g/cm³] (--: densidad crítica)")
     for a in ax.flat:
         a.grid(alpha=0.3)
-    fig.suptitle("Colapso con axión dinámico (EOS híbrida): comparación")
+    fig.suptitle(title)
     fig.tight_layout()
     fig.savefig(out, dpi=115)
 
