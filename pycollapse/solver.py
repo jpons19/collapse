@@ -135,7 +135,10 @@ class Simulation:
                 U[:, sl][:, atm] = Ua
         self.rho[sl], self.v[sl], self.eps[sl], self.ye[sl] = rho, v, eps, ye
         hydro.apply_bc(g, [self.rho, self.v, self.eps, self.ye], self.outer_bc)
-        self.p, self.cs2 = self._eos_at(shift).press_cs2(self.rho, self.eps, self.ye)
+        # p y c_s^2 ya vienen de con2prim; en los fantasmas son copias (mismas primitivas)
+        self.p, self.cs2 = np.empty(g.ncell), np.empty(g.ncell)
+        self.p[sl], self.cs2[sl] = p, cs2
+        hydro.apply_bc_scalar(g, [self.p, self.cs2], self.outer_bc)
         S = np.zeros(g.ncell)
         S[sl] = U[1, sl]
         S[:g.i0] = -S[2 * g.i0 - 1:g.i0 - 1:-1]

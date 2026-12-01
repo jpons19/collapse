@@ -82,6 +82,13 @@ class ShiftedEOS:
     def press(self, rho, eps, ye=None):
         return self.press_cs2(rho, eps, ye)[0]
 
+    def subset(self, idx):
+        return ShiftedEOS(self.base, self.shift[idx] if np.ndim(self.shift) else self.shift)
+
+    def doubled(self):
+        return ShiftedEOS(self.base, np.concatenate([self.shift, self.shift])
+                          if np.ndim(self.shift) else self.shift)
+
     def eps_cold(self, rho, ye=None):
         return self.base.eps_cold(rho, ye) + self.shift
 

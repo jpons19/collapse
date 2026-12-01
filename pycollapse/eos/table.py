@@ -7,10 +7,10 @@ La tabla esta en (log10 rho [g/cc], log10 T [MeV], Ye) con:
     dpdrhoe   = dp/drho|eps   [cm^2/s^2]
     dpderho   = dp/deps|rho   [g/cm^3]
 
-Interpolacion trilineal (en log rho, log T, Ye). La inversion eps -> T no
-itera: para cada celda se interpola la columna completa logenergy(T) en
-(rho, Ye) y se busca el intervalo de T que contiene el valor pedido, lo que
-invierte exactamente el interpolador lineal en T y se vectoriza entero.
+Interpolacion trilineal (en log rho, log T, Ye). La inversion eps -> T es
+exacta respecto al interpolador lineal en T: busqueda binaria vectorizada del
+intervalo de T en la columna monotona logenergy(T) interpolada en (rho, Ye), e
+interpolacion lineal dentro del intervalo.
 Fuera de la tabla, los valores se recortan a sus bordes.
 """
 import numpy as np
@@ -36,77 +36,106 @@ class TableEOS(EOS):
             self.tab = {k: load(k) for k in ("logpress", "logenergy", "dpdrhoe", "dpderho")}
             self.extra = {k: load(k) for k in extra if k in f}
         # columnas de energia monotonas en T (la tabla tiene ~0.04% de puntos no monotonos)
-        self.le_mono = np.maximum.accumulate(self.tab["logenergy"], axis=2)
-        self.lp_mono = np.maximum.accumulate(self.tab["logpress"], axis=2)
-        if "entropy" in self.extra:
-            self.s_mono = np.maximum.accumulate(self.extra["entropy"], axis=2)
+        le_mono = np.maximum.accumulate(self.tab["logenergy"], axis=2)
+        lp_mono = np.maximum.accumulate(self.tab["logpress"], axis=2)
         self.nr, self.ny, self.nt = len(self.logrho), len(self.yes), len(self.logtemp)
         self.dlr = self.logrho[1] - self.logrho[0]
         self.dlt = self.logtemp[1] - self.logtemp[0]
         self.dye = self.yes[1] - self.yes[0]
         self.name = path.split("/")[-1]
+        # tablas aplanadas: el nodo (ir, iy, it) esta en (ir * ny + iy) * nt + it
+        self._S = self.ny * self.nt
+        self.flat = {k: v.ravel() for k, v in self.tab.items()}
+        self.flat.update({k: v.ravel() for k, v in self.extra.items()})
+        self.flat["le_mono"] = le_mono.ravel()
+        self.flat["lp_mono"] = lp_mono.ravel()
+        if "entropy" in self.extra:
+            self.flat["s_mono"] = np.maximum.accumulate(self.extra["entropy"], axis=2).ravel()
+        # las cuatro magnitudes del estado juntas, para leerlas de una vez
+        self.state4 = np.stack([self.flat[k] for k in ("logpress", "logenergy", "dpdrhoe", "dpderho")],
+                               axis=1)
+        self.nbisect = int(np.ceil(np.log2(self.nt))) + 1
 
     # ------------------------------------------------------------------
-    # localizacion en la malla
+    # localizacion en la malla e interpolacion
     # ------------------------------------------------------------------
     def _locate(self, rho, ye):
-        """Indices y pesos bilineales en (log rho, Ye). rho en unidades geometricas."""
+        """Indice plano del nodo (ir, iy, 0) y pesos bilineales en (log rho, Ye)."""
         lr = np.log10(np.maximum(rho * units.RHO_UNIT, 1e-300))
         xr = np.clip((lr - self.logrho[0]) / self.dlr, 0.0, self.nr - 1 - 1e-9)
-        ir = xr.astype(int)
+        ir = xr.astype(np.int64)
         wr = xr - ir
         ye = np.broadcast_to(0.5 if ye is None else ye, np.shape(rho))
         xy = np.clip((ye - self.yes[0]) / self.dye, 0.0, self.ny - 1 - 1e-9)
-        iy = xy.astype(int)
+        iy = xy.astype(np.int64)
         wy = xy - iy
-        return ir, iy, wr, wy
+        base = (ir * self.ny + iy) * self.nt
+        w = ((1 - wr) * (1 - wy), wr * (1 - wy), (1 - wr) * wy, wr * wy)
+        return base, w
 
-    @staticmethod
-    def _bilinear(arr, ir, iy, wr, wy, it=None):
-        """arr[(r, y, T)] interpolado en (r, y); devuelve columnas en T o el valor en it."""
-        s = (slice(None),) if it is None else (it,)
-        a = lambda dr, dy: arr[(ir + dr, iy + dy) + s] if it is not None else arr[ir + dr, iy + dy]
-        if it is None:
-            wr_, wy_ = wr[:, None], wy[:, None]
-        else:
-            wr_, wy_ = wr, wy
-        return ((1 - wr_) * (1 - wy_) * a(0, 0) + wr_ * (1 - wy_) * a(1, 0)
-                + (1 - wr_) * wy_ * a(0, 1) + wr_ * wy_ * a(1, 1))
+    def _val(self, flat, loc, it):
+        """Interpolacion bilineal en (rho, Ye) del nodo de temperatura it."""
+        base, w = loc
+        i = base + it
+        S, nt = self._S, self.nt
+        return (w[0] * flat.take(i) + w[1] * flat.take(i + S)
+                + w[2] * flat.take(i + nt) + w[3] * flat.take(i + S + nt))
 
-    def _interp_T(self, arr, loc, jt, xt):
-        ir, iy, wr, wy = loc
-        q0 = self._bilinear(arr, ir, iy, wr, wy, jt)
-        q1 = self._bilinear(arr, ir, iy, wr, wy, jt + 1)
-        return (1 - xt) * q0 + xt * q1
+    def _val4(self, loc, it):
+        """Como _val para las cuatro magnitudes del estado a la vez: (N, 4)."""
+        base, w = loc
+        i = base + it
+        S, nt, t = self._S, self.nt, self.state4
+        return (w[0][:, None] * t[i] + w[1][:, None] * t[i + S]
+                + w[2][:, None] * t[i + nt] + w[3][:, None] * t[i + S + nt])
+
+    def _interp_T(self, name, loc, jt, xt):
+        f = self.flat[name]
+        return (1 - xt) * self._val(f, loc, jt) + xt * self._val(f, loc, jt + 1)
 
     def _invert_eps(self, loc, eps):
         """Devuelve (jt, xt): intervalo y fraccion en log T para eps (geometrico)."""
         target = np.log10(np.maximum(eps * C2 + self.shift, 1.0))
-        return self._invert_column(self.le_mono, loc, target)
+        return self._invert_column("le_mono", loc, target)
 
-    def _invert_column(self, mono, loc, target):
-        """Busca T tal que la columna (monotona) interpolada en (rho, Ye) valga target."""
-        ir, iy, wr, wy = loc
-        col = self._bilinear(mono, ir, iy, wr, wy)                     # (N, nt)
-        jt = np.clip(np.sum(col < target[:, None], axis=1) - 1, 0, self.nt - 2)
-        n = np.arange(len(jt))
-        c0, c1 = col[n, jt], col[n, jt + 1]
+    def _invert_column(self, name, loc, target):
+        """Busca T tal que la columna monotona `name`, interpolada en (rho, Ye), valga target.
+
+        Busqueda binaria del ultimo nodo con valor < target (equivale a contar los nodos por
+        debajo en la columna completa), recortado a [0, nt-2], e interpolacion lineal en el
+        intervalo."""
+        f = self.flat[name]
+        n = len(target)
+        lo = np.zeros(n, dtype=np.int64)
+        hi = np.full(n, self.nt - 1, dtype=np.int64)
+        for _ in range(self.nbisect):
+            act = hi - lo > 1
+            if not act.any():
+                break
+            mid = (lo + hi) // 2
+            less = self._val(f, loc, mid) < target
+            lo = np.where(act & less, mid, lo)
+            hi = np.where(act & ~less, mid, hi)
+        jt = np.where(self._val(f, loc, hi) < target, hi,
+                      np.where(self._val(f, loc, lo) < target, lo, 0))
+        jt = np.clip(jt, 0, self.nt - 2)
+        c0, c1 = self._val(f, loc, jt), self._val(f, loc, jt + 1)
         xt = np.clip((target - c0) / np.where(c1 > c0, c1 - c0, 1.0), 0.0, 1.0)
         return jt, xt
 
     def _locate_T(self, T_mev):
         xt = np.clip((np.log10(T_mev) - self.logtemp[0]) / self.dlt, 0.0, self.nt - 1 - 1e-9)
-        jt = xt.astype(int)
+        jt = xt.astype(np.int64)
         return jt, xt - jt
 
     # ------------------------------------------------------------------
     # interfaz EOS
     # ------------------------------------------------------------------
     def _state(self, rho, loc, jt, xt):
-        p = 10.0**self._interp_T(self.tab["logpress"], loc, jt, xt)
-        dpdrhoe = self._interp_T(self.tab["dpdrhoe"], loc, jt, xt)
-        dpderho = self._interp_T(self.tab["dpderho"], loc, jt, xt)
-        eps = (10.0**self._interp_T(self.tab["logenergy"], loc, jt, xt) - self.shift) / C2
+        q = (1 - xt)[:, None] * self._val4(loc, jt) + xt[:, None] * self._val4(loc, jt + 1)
+        p = 10.0**q[:, 0]
+        eps = (10.0**q[:, 1] - self.shift) / C2
+        dpdrhoe, dpderho = q[:, 2], q[:, 3]
         rho_cgs = rho * units.RHO_UNIT
         p_geo = p / units.PRESS_UNIT
         h = 1.0 + eps + p_geo / rho
@@ -133,8 +162,8 @@ class TableEOS(EOS):
         ye = None if ye is None else np.broadcast_to(ye, shape).ravel()
         loc = self._locate(rho, ye)
         target = np.log10(np.maximum(np.ravel(p) * units.PRESS_UNIT, 1e-300))
-        jt, xt = self._invert_column(self.lp_mono, loc, target)
-        eps = (10.0**self._interp_T(self.tab["logenergy"], loc, jt, xt) - self.shift) / C2
+        jt, xt = self._invert_column("lp_mono", loc, target)
+        eps = (10.0**self._interp_T("logenergy", loc, jt, xt) - self.shift) / C2
         return eps.reshape(shape)
 
     def eps_cold(self, rho, ye=None):
@@ -142,7 +171,7 @@ class TableEOS(EOS):
         rho = np.atleast_1d(rho)
         shape = rho.shape
         loc = self._locate(rho.ravel(), None if ye is None else np.broadcast_to(ye, shape).ravel())
-        le = self._bilinear(self.tab["logenergy"], *loc, np.zeros(rho.size, dtype=int))
+        le = self._val(self.flat["logenergy"], loc, 0)
         return ((10.0**le - self.shift) / C2).reshape(shape)
 
     def temperature(self, rho, eps, ye=None):
@@ -155,22 +184,21 @@ class TableEOS(EOS):
         loc = self._locate(np.ravel(rho), np.ravel(ye))
         jt, xt = self._invert_eps(loc, np.ravel(eps))
         names = names or list(self.extra)
-        return {k: self._interp_T(self.extra[k], loc, jt, xt) for k in names}
+        return {k: self._interp_T(k, loc, jt, xt) for k in names}
 
     def thermo(self, rho, eps, ye):
         """(T [MeV], s [kB/barion], mu_nu [MeV]) en (rho, eps, Ye)."""
         loc = self._locate(np.ravel(rho), np.ravel(ye))
         jt, xt = self._invert_eps(loc, np.ravel(eps))
         T = 10.0**(self.logtemp[jt] + xt * self.dlt)
-        return (T, self._interp_T(self.extra["entropy"], loc, jt, xt),
-                self._interp_T(self.extra["munu"], loc, jt, xt))
+        return (T, self._interp_T("entropy", loc, jt, xt), self._interp_T("munu", loc, jt, xt))
 
     def eps_from_entropy(self, rho, s, ye):
         """eps(rho, s, Ye) invirtiendo s(T) (monotona) a (rho, Ye) fijos."""
         rho = np.ravel(rho)
         loc = self._locate(rho, np.ravel(ye))
-        jt, xt = self._invert_column(self.s_mono, loc, np.ravel(s))
-        return (10.0**self._interp_T(self.tab["logenergy"], loc, jt, xt) - self.shift) / C2
+        jt, xt = self._invert_column("s_mono", loc, np.ravel(s))
+        return (10.0**self._interp_T("logenergy", loc, jt, xt) - self.shift) / C2
 
     def from_temperature(self, rho, T_mev, ye):
         """(eps, p, cs2) a partir de (rho, T, Ye): para construir modelos iniciales."""

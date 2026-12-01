@@ -46,29 +46,31 @@ def con2prim(eos, U, X, p_guess, tol=1.0e-10, maxit=60):
     D, S, tau, DY = U
     p = np.maximum(p_guess, 1.0e-30)
     ye = DY / D
-    active = np.ones(D.shape, dtype=bool)
+    idx = np.arange(D.size)                  # celdas que aun no han convergido
     for _ in range(maxit):
-        v = np.clip(S / (tau + D + p), -VMAX, VMAX)
+        Da, Sa, ta, Xa, ya, pa = D[idx], S[idx], tau[idx], X[idx], ye[idx], p[idx]
+        eos_a = eos.subset(idx)
+        v = np.clip(Sa / (ta + Da + pa), -VMAX, VMAX)
         W2 = 1.0 / (1.0 - v * v)
         W = np.sqrt(W2)
-        rho = D / (W * X)
-        eps = ((tau + D + p) / W2 - p) / rho - 1.0
-        eps = np.maximum(eps, eos.eps_cold(rho, ye))
-        pe, cs2 = eos.press_cs2(rho, eps, ye)
-        f = pe - p
+        rho = Da / (W * Xa)
+        eps = ((ta + Da + pa) / W2 - pa) / rho - 1.0
+        eps = np.maximum(eps, eos_a.eps_cold(rho, ya))
+        pe, cs2 = eos_a.press_cs2(rho, eps, ya)
+        f = pe - pa
         df = v * v * cs2 - 1.0
-        pnew = np.maximum(p - f / df, 1.0e-30)
-        conv = np.abs(pnew - p) <= tol * np.abs(p)
-        p = np.where(active, pnew, p)
-        active &= ~conv
-        if not active.any():
+        pnew = np.maximum(pa - f / df, 1.0e-30)
+        conv = np.abs(pnew - pa) <= tol * np.abs(pa)
+        p[idx] = pnew
+        idx = idx[~conv]
+        if idx.size == 0:
             break
     v = np.clip(S / (tau + D + p), -VMAX, VMAX)
     W2 = 1.0 / (1.0 - v * v)
     rho = D / (np.sqrt(W2) * X)
     eps = np.maximum(((tau + D + p) / W2 - p) / rho - 1.0, eos.eps_cold(rho, ye))
     p, cs2 = eos.press_cs2(rho, eps, ye)
-    return rho, v, eps, ye, p, cs2, int(active.sum())
+    return rho, v, eps, ye, p, cs2, int(idx.size)
 
 
 # ----------------------------------------------------------------------------
@@ -191,9 +193,25 @@ def _flux_state(eos, rho, v, eps, ye, X):
     return U, F, lm, lp, p, v
 
 
+def _flux_states(eos, L, R, X):
+    """_flux_state de las caras izquierda y derecha con una sola llamada a la EOS."""
+    n = len(L[0])
+    rho, v, eps, ye = (np.concatenate([a, b]) for a, b in zip(L, R))
+    p, cs2 = eos.doubled().press_cs2(rho, eps, ye)
+    X2 = np.concatenate([X, X])
+    U = prim2con(rho, v, eps, ye, p, X2)
+    D, S, tau, DY = U
+    F = np.array([D * v, S * v + p, S - D * v, DY * v])
+    cs = np.sqrt(cs2)
+    lm = (v - cs) / (1.0 - v * cs)
+    lp = (v + cs) / (1.0 + v * cs)
+    a, b = slice(0, n), slice(n, 2 * n)
+    return ((U[:, a], F[:, a], lm[a], lp[a], p[a], v[a]),
+            (U[:, b], F[:, b], lm[b], lp[b], p[b], v[b]))
+
+
 def hlle_flux(eos, L, R, Xf):
-    UL, FL, lmL, lpL, _, _ = _flux_state(eos, *L, Xf)
-    UR, FR, lmR, lpR, _, _ = _flux_state(eos, *R, Xf)
+    (UL, FL, lmL, lpL, _, _), (UR, FR, lmR, lpR, _, _) = _flux_states(eos, L, R, Xf)
     sl = np.minimum(0.0, np.minimum(lmL, lmR))
     sr = np.maximum(0.0, np.maximum(lpL, lpR))
     return (sr * FL - sl * FR + sl * sr * (UR - UL)) / (sr - sl)
@@ -206,8 +224,7 @@ def hllc_flux(eos, L, R, Xf):
     E = tau + D = rho h W^2 - p, cuyo flujo es S; D (que incluye el factor X)
     e Ye se comportan como cantidades advectadas.
     """
-    UL, FL, lmL, lpL, pL, vL = _flux_state(eos, *L, Xf)
-    UR, FR, lmR, lpR, pR, vR = _flux_state(eos, *R, Xf)
+    (UL, FL, lmL, lpL, pL, vL), (UR, FR, lmR, lpR, pR, vR) = _flux_states(eos, L, R, Xf)
     sl = np.minimum(lmL, lmR)
     sr = np.maximum(lpL, lpR)
     # estado y flujo HLL (con las velocidades sin recortar a 0)
@@ -251,6 +268,17 @@ RIEMANN = {"hlle": hlle_flux, "hllc": hllc_flux}
 # ----------------------------------------------------------------------------
 # condiciones de contorno sobre las primitivas
 # ----------------------------------------------------------------------------
+
+def apply_bc_scalar(grid, arrays, outer="reflect"):
+    """Contornos de magnitudes escalares (pares en r = 0), igual que rho o eps en apply_bc."""
+    i0, i1 = grid.i0, grid.i1
+    for q in arrays:
+        for g in range(i0):
+            q[i0 - 1 - g] = q[i0 + g]
+        for g in range(grid.ncell - i1):
+            q[i1 + g] = q[i1 - 1 - g] if outer == "reflect" else q[i1 - 1]
+    return arrays
+
 
 def apply_bc(grid, prims, outer="reflect"):
     """prims = [rho, v, eps, ye]; centro: reflexion; exterior: 'reflect' u 'outflow'."""

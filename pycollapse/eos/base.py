@@ -27,5 +27,13 @@ class EOS:
         """Inversa de p(rho, eps): la usa la reconstruccion en presion."""
         raise NotImplementedError
 
+    def subset(self, idx):
+        """EOS para un subconjunto de celdas (las EOS con datos por celda lo sobrescriben)."""
+        return self
+
+    def doubled(self):
+        """EOS para dos copias concatenadas de las mismas celdas (caras L y R)."""
+        return self
+
     def temperature(self, rho, eps, ye=None):
         return None
