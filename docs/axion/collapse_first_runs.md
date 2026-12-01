@@ -158,6 +158,7 @@ Figuras: `compare_eps.png` y `compare_nu.png`.
 | ν_a = 24 | 6,7·10¹³ | −0,37 | 47,77 | 4,18·10¹⁴ | −π | 8,9 | 8,9 | 5,0·10⁻³ | −5,3·10⁻⁴ |
 | ν_a = 36 | 6,7·10¹³ | −0,32 | 47,72 | 3,85·10¹⁴ | π | 9,8 | 9,9 | 5,9·10⁻³ | −4,0·10⁻⁴ |
 | ν_a = 48 | 6,7·10¹³ | −0,28 | 47,68 | 3,27·10¹⁴ | −π | 9,6 | 9,8 | 5,5·10⁻³ | −2,7·10⁻⁴ |
+| ν_a = 100 (núcleo uniforme, dr = 0,04 km) | 6,7·10¹³ | −0,18 | 47,60 | 1,89·10¹⁴ | −π | 9,8 | 9,9 | 5,1·10⁻³ | −5,8·10⁻⁵ |
 
 Interpretaciones, aún sin comprobar:
 
@@ -174,6 +175,9 @@ Interpretaciones, aún sin comprobar:
     E₀(1 − g(π)) × volumen ≈ 4·10⁻³ M☉.
   * ρ_c tras el rebote baja con ν_a (4,7 → 3,3·10¹⁴ g/cm³), coherente con una tensión de pared
     ∝ f_a² m_a ∝ E₀/m_a decreciente: menos compresión del núcleo.
+* **ν_a = 100 kHz** (`--dr0 0.04 --r_uniform 15 --n 300`, ~16 min): sigue la tendencia. ρ_c
+  tras el rebote baja a 1,9·10¹⁴ g/cm³ (perfil central ligeramente invertido) y la pérdida de
+  M_grav es la menor. La de ν_a = 200 kHz (dr = 0,02 km, ~45 min) se paró por decisión.
 * **Resolución.** Para ν_a = 36 y 48 kHz, la masa efectiva dentro del condensado (~4,2 m_a, con
   1/m_eff ≈ 0,3 y 0,24 km) queda resuelta con solo 3–4 celdas, incluso con n = 1600. Las
   oscilaciones de ρ_c en esos casos y los picos de ρ_c,max (hasta 2,3·10¹⁵ g/cm³) no son fiables
