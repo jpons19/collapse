@@ -82,7 +82,8 @@ Con EOS híbrida cada paso cuesta ~2 ms. Con LS180, la EOS tabulada usa núcleos
 Numba si está instalado (`pip install numba`, opcional; `PYCOLLAPSE_NO_NUMBA=1` lo desactiva).
 Optimización del 2026-12-01, medida en el modelo `--model sn00000 --eos ls180 --yeofrho
 --nu_pressure --axion 12` con salida idéntica: 207 s → 106 s en numpy (búsqueda binaria en T,
-con2prim solo sobre celdas activas, sin evaluaciones duplicadas) → **47 s con Numba**. Los tiempos
+con2prim solo sobre celdas activas, sin evaluaciones duplicadas) → 47 s con la EOS en Numba →
+**42 s** compilando también la conversión a primitivas. Los tiempos
 de LS180 de la tabla anterior son de antes de esa optimización.
 
 ## Estructura

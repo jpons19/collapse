@@ -85,6 +85,10 @@ class ShiftedEOS:
     def subset(self, idx):
         return ShiftedEOS(self.base, self.shift[idx] if np.ndim(self.shift) else self.shift)
 
+    def con2prim_fast(self, U, X, p_guess, tol, maxit, vmax):
+        fast = getattr(self.base, "con2prim_fast", None)
+        return fast(U, X, p_guess, tol, maxit, vmax, self.shift) if fast else None
+
     def doubled(self):
         return ShiftedEOS(self.base, np.concatenate([self.shift, self.shift])
                           if np.ndim(self.shift) else self.shift)

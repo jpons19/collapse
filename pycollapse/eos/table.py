@@ -164,6 +164,19 @@ class TableEOS(EOS):
         p, cs2, _ = self._state(rho, loc, jt, xt)
         return p.reshape(shape), cs2.reshape(shape)
 
+    def con2prim_fast(self, U, X, p_guess, tol, maxit, vmax, shift=0.0):
+        """con2prim compilado (Numba) o None si no esta disponible. shift: desplazamiento de
+        eps por el axion (escalar o por celda)."""
+        if not self.use_numba:
+            return None
+        D, S, tau, DY = (np.ascontiguousarray(a, dtype=float) for a in U)
+        sh = np.ascontiguousarray(np.broadcast_to(shift, D.shape), dtype=float)
+        out = _nb.con2prim(D, S, tau, DY, np.ascontiguousarray(X, dtype=float),
+                           np.ascontiguousarray(p_guess, dtype=float), sh, tol, maxit, vmax,
+                           self.flat["le_mono"], self.flat["logenergy"], self.state4, self.shift,
+                           C2, units.RHO_UNIT, units.PRESS_UNIT, *self._grid)
+        return out
+
     def eps_from_press(self, rho, p, ye=None):
         """eps(rho, p, Ye) invirtiendo log p(T). En materia degenerada p apenas depende de T:
         si p esta por debajo de p(T_min) se devuelve eps(T_min)."""

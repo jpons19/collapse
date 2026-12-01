@@ -43,6 +43,11 @@ def con2prim(eos, U, X, p_guess, tol=1.0e-10, maxit=60):
     Vectorizado sobre todas las celdas, con f'(p) = v^2 cs^2 - 1 y el suelo
     eps >= eps_cold. Devuelve tambien el numero de celdas que no convergieron.
     """
+    fast = getattr(eos, "con2prim_fast", None)
+    if fast is not None:                     # version compilada (EOS tabulada con Numba)
+        out = fast(U, X, p_guess, tol, maxit, VMAX)
+        if out is not None:
+            return out
     D, S, tau, DY = U
     p = np.maximum(p_guess, 1.0e-30)
     ye = DY / D
