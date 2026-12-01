@@ -138,3 +138,41 @@ supera al del rebote.
   la joroba de 17–30 kHz en ρ_c bajan uno o dos órdenes de magnitud al refinar.
 * **ρ_c,max en el rebote** (5,1–9,0·10¹⁴): es el ruido central del limitador MC, que crece con la
   resolución (ver `studies/results/numerics_study.md`). No es un efecto del axión.
+
+## Barrido en ε (ν_a = 12 kHz, n = 400) y en ν_a (ε = 0,1, n = 1600)
+
+Opción nueva: `--axion_eps` (ε del potencial, E₀ = ε m_π² f_π²; por defecto 0,1). Fija
+n_c = E₀/σ_N y f_a² ∝ E₀. Las salidas `.npz` guardan ahora los argumentos (`args`).
+Comparación: `python -m studies.axion_compare FIG.png a.npz:"A" b.npz:"B" ...`.
+Figuras: `compare_eps.png` y `compare_nu.png`.
+
+| caso | n_c → ρ crítica | activación | t_b | ρ_c (t_b+10–15) | θ_c final | R(x>1) | R(\|θ\|>π/2) | E_axión final | ΔM_grav |
+|---|---|---|---|---|---|---|---|---|---|
+| sin axión | — | — | 47,97 | 3,57·10¹⁴ | — | — | — | — | — |
+| ε = 0,01 | 6,7·10¹² g/cm³ | −0,96 ms | 47,16 | 2,12·10¹⁴ | π | 19,9 km | 19,9 km | 5,6·10⁻³ M☉ | −2,5·10⁻⁴ |
+| ε = 0,1 | 6,7·10¹³ | −0,51 | 47,92 | 4,72·10¹⁴ | π | 8,7 | 8,3 | 7,0·10⁻³ | −1,5·10⁻³ |
+| ε = 0,3 | 2,0·10¹⁴ | −0,33 | 47,97 | 3,56·10¹⁴ | **0 (no condensa)** | 7,2 | 0 | 3·10⁻⁹ | ~0 |
+| ν_a = 12 (n = 1600) | 6,7·10¹³ | −0,51 | 47,91 | 4,71·10¹⁴ | π | 8,8 | 8,5 | 6,6·10⁻³ | −1,9·10⁻³ |
+| ν_a = 24 | 6,7·10¹³ | −0,37 | 47,77 | 4,18·10¹⁴ | −π | 8,9 | 8,9 | 5,0·10⁻³ | −5,3·10⁻⁴ |
+| ν_a = 36 | 6,7·10¹³ | −0,32 | 47,72 | 3,85·10¹⁴ | π | 9,8 | 9,9 | 5,9·10⁻³ | −4,0·10⁻⁴ |
+| ν_a = 48 | 6,7·10¹³ | −0,28 | 47,68 | 3,27·10¹⁴ | −π | 9,6 | 9,8 | 5,5·10⁻³ | −2,7·10⁻⁴ |
+
+Interpretaciones, aún sin comprobar:
+
+* **ε = 0,3:** la región supercrítica es pequeña y poco profunda (x ≲ 2,6, ~7 km), y θ no crece
+  más allá del ruido de la semilla. Es el mismo criterio de tamaño que con ν_a = 6 kHz.
+* **ε = 0,01:** el condensado llega hasta ~20 km, al manto de baja densidad. Su pared retiene
+  materia (escalón de ρ entre 10 y 20 km) y el núcleo queda **menos** denso que sin axión. El
+  rebote se adelanta 0,8 ms.
+* **ν_a creciente (ε = 0,1):**
+  * La pared es cada vez más estrecha (~1/m_a) y el borde del condensado se fija en la superficie
+    x = 1 (~9–10 km).
+  * El signo final (±π) lo elige la semilla; los dos mínimos son equivalentes.
+  * E_axión es casi independiente de ν_a: la domina V dentro del condensado,
+    E₀(1 − g(π)) × volumen ≈ 4·10⁻³ M☉.
+  * ρ_c tras el rebote baja con ν_a (4,7 → 3,3·10¹⁴ g/cm³), coherente con una tensión de pared
+    ∝ f_a² m_a ∝ E₀/m_a decreciente: menos compresión del núcleo.
+* **Resolución.** Para ν_a = 36 y 48 kHz, la masa efectiva dentro del condensado (~4,2 m_a, con
+  1/m_eff ≈ 0,3 y 0,24 km) queda resuelta con solo 3–4 celdas, incluso con n = 1600. Las
+  oscilaciones de ρ_c en esos casos y los picos de ρ_c,max (hasta 2,3·10¹⁵ g/cm³) no son fiables
+  sin una prueba con más resolución.

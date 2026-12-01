@@ -23,6 +23,7 @@ La salida es un .npz con:
               geometricas (km), una fila por instantanea
 """
 import argparse
+import json
 import os
 import time
 
@@ -66,12 +67,12 @@ def _axion_field(args, grid, quiet=False):
     """Campo axionico con semilla aleatoria localizada (o None si no se pide --axion)."""
     if args.axion is None:
         return None
-    model = AxionModel(args.axion)
+    model = AxionModel(args.axion, eps=args.axion_eps)
     theta = random_seed(grid, args.theta_seed, args.seed_radius, np.random.default_rng(args.seed))
     R = grid.rf[grid.i1]
     sponge = (args.sponge_start * R, R, args.sponge_sigma)
     if not quiet:
-        print(f"Axion: nu_a = {args.axion} kHz, 1/m_a = {1 / model.m_a:.2f} km, "
+        print(f"Axion: nu_a = {args.axion} kHz, eps = {args.axion_eps:g}, 1/m_a = {1 / model.m_a:.2f} km, "
               f"n_c = {model.n_c:.4f} fm^-3 (rho_c = {model.rho_c * units.RHO_UNIT:.3e} g/cc), "
               f"semilla |theta| <= {args.theta_seed:g} en r < {args.seed_radius:g} km "
               f"({args.seed_at}), esponja desde {sponge[0]:.0f} km", flush=True)
@@ -173,6 +174,8 @@ def parser():
     x = ap.add_argument_group("axion (Klein-Gordon no lineal)")
     x.add_argument("--axion", type=float, default=None, metavar="NU_A",
                    help="activar el campo axionico con masa nu_a [kHz]")
+    x.add_argument("--axion_eps", type=float, default=0.1,
+                   help="epsilon del potencial: E0 = eps m_pi^2 f_pi^2 (fija n_c = E0 / sigma_N)")
     x.add_argument("--theta_seed", type=float, default=1e-3,
                    help="amplitud de la semilla aleatoria de theta (uniforme en [-A, A])")
     x.add_argument("--seed", type=int, default=1, help="semilla del generador aleatorio")
@@ -260,9 +263,10 @@ def run(sim, tend_ms=400.0, post_bounce_ms=20.0, snap_ms=1.0, rho_bounce_cgs=2e1
     return H, t_bounce, snaps
 
 
-def save(path, hist, t_bounce, snaps):
+def save(path, hist, t_bounce, snaps, args=None):
     keys = snaps[0].keys()
-    np.savez(path, hist=hist, hist_columns=np.array(HIST_COLUMNS),
+    extra = {"args": json.dumps(vars(args))} if args is not None else {}
+    np.savez(path, hist=hist, hist_columns=np.array(HIST_COLUMNS), **extra,
              t_bounce=t_bounce if t_bounce is not None else np.nan,
              **{f"snap_{k}": np.array([s[k] for s in snaps]) for k in keys})
 
@@ -273,7 +277,7 @@ def main(argv=None):
     sim = build(args)
     attach = None
     if args.axion is not None and args.seed_at == "critical":
-        rho_crit = AxionModel(args.axion).rho_c
+        rho_crit = AxionModel(args.axion, eps=args.axion_eps).rho_c
 
         def attach(s):
             return _axion_field(args, s.g, args.quiet) if s.rho[s.g.i0] > rho_crit else None
@@ -286,7 +290,7 @@ def main(argv=None):
     if args.recon == "press":
         print(f"reconstruccion en p: max |p(eps(p))/p - 1| = {sim.recon_err:.2e}, "
               f"interfaces con error > 1e-3: {sim.recon_bad} de {sim.recon_total}")
-    save(args.out, hist, t_bounce, snaps)
+    save(args.out, hist, t_bounce, snaps, args)
     print(f"guardado {args.out}: {len(hist)} pasos, {len(snaps)} instantaneas, "
           f"cpu = {time.time() - cpu0:.1f} s")
 
