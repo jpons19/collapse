@@ -48,3 +48,32 @@ python scripts/animate_axion.py docs/axion/collapse_axion_6_12kHz.gif ax6.npz "6
   la oscilación acoplada fluido–campo o un efecto numérico; falta convergencia en resolución.
 * **Semilla:** dependencia de la amplitud y de su forma.
 * **Física:** colapso con LS180, Ye(ρ) y P_ν.
+
+## Espectros tras el rebote (FFT de t_b + 2 a t_b + 15 ms)
+
+Las series son θ_c(t) y ρ_c(t), muestreadas en cada paso (Nyquist ~700 kHz). Figura:
+`collapse_axion_spectra.png`.
+
+**ν_a = 6 kHz** (θ oscila en torno a 0):
+* **θ_c:** un único modo dominante a **2,348 kHz**, muy por debajo de ν_a. Es el campo ligado en
+  el pozo supercrítico de la protoestrella: en x > 1 la masa efectiva al cuadrado es negativa,
+  pero el estado sigue siendo estable.
+* **ρ_c:** responde a **4,685 kHz = 2 × 2,348**, y la FFT de θ_c² tiene su pico en 4,695 kHz.
+  En torno a θ = 0 el acoplamiento m*(θ) es cuadrático, así que el fluido oscila al doble de la
+  frecuencia del campo. Aparecen también armónicos (≈9,1–9,5; 13,7; 18,2–18,6 kHz). El
+  fluido propio de la protoestrella está por debajo de 1 kHz, igual que sin axión.
+
+**ν_a = 12 kHz** (condensado en θ ≈ π):
+* **θ_c:** potencia de banda ancha en 35–50 kHz, con el máximo en ~45–47 kHz. Coincide con la masa
+  efectiva del condensado en el centro: m_eff² = (4 m_a²/β)(x − 1) g″(π) ≈ 2,89 m_a² (x − 1),
+  es decir, m_eff ≈ 4,2 m_a ≈ 50 kHz con x_c ≈ 7. La banda viene de que x disminuye hacia fuera.
+* **Línea estrecha a 11,49 kHz** (0,957 ν_a), un estado ligado justo por debajo de ν_a. Con
+  θ ≈ π el acoplamiento con el fluido es lineal, así que ρ_c oscila a esa misma frecuencia (y a
+  23,0 = 2 × 11,49). **Ese es el «ruido» de ρ_c** que se ve en la animación tras el rebote.
+  Recuerda al pico de 5,80 kHz (0,967 ν_a) de la estrella fría con ν_a = 6 kHz.
+
+**Sin explicar.** Los espectrogramas (ventana de 1 ms) muestran, en los dos casos, familias de
+componentes de alta frecuencia cuya frecuencia baja con el tiempo, de ~60 a ~25–35 kHz en 15 ms.
+Podrían ser ondas dispersivas del campo generadas en la formación o en el estallido, pero también
+un efecto de la malla (reflexión parcial donde las celdas se ensanchan, o dispersión numérica).
+Hay que comprobarlo con resolución antes de darles un significado físico.
