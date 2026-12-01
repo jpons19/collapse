@@ -77,3 +77,23 @@ componentes de alta frecuencia cuya frecuencia baja con el tiempo, de ~60 a ~25�
 Podrían ser ondas dispersivas del campo generadas en la formación o en el estallido, pero también
 un efecto de la malla (reflexión parcial donde las celdas se ensanchan, o dispersión numérica).
 Hay que comprobarlo con resolución antes de darles un significado físico.
+
+## Dependencia de la semilla (ν_a = 12 kHz)
+
+Figura: `collapse_axion12_seeds.png`.
+
+| semilla | condensado | |θ_c| > 1 en | t_b | ρ_c,max | ρ_c a t_b + 10 ms |
+|---|---|---|---|---|---|
+| 0 (exacta) | **no**: θ ≡ 0 en toda la malla | — | 47,97 ms | 5,3·10¹⁴ | 3,56·10¹⁴ g/cm³ (= sin axión) |
+| 10⁻¹⁵ | sí | 48,04 ms | 48,20 ms | 7,2·10¹⁴ | ~5,1·10¹⁴ |
+| 10⁻³ | sí | 47,79 ms | 47,92 ms | 7,2·10¹⁴ | ~4,7·10¹⁴ |
+
+* **Sin semilla, la fuente sola no genera el campo.** m*(θ) es par en θ, así que la fuente de
+  Klein-Gordon es ∝ g′(θ) ∝ sin θ y se anula en θ = 0. No hay forzamiento lineal: θ = 0 es una
+  solución exacta (inestable si x > 1), y la evolución es idéntica a la de sin axión.
+* **Una semilla de 10⁻¹⁵** (del orden del redondeo) basta. El campo crece unos 37 e-foldings en
+  ~0,5 ms (ritmo ≈ 0,25 km⁻¹ ~ m_a √(x − 1)) y forma el mismo condensado. Solo se retrasa
+  ~0,25 ms respecto a la semilla de 10⁻³, y el rebote ~0,27 ms.
+* **Lo que sí depende de la semilla:** el instante de formación y, en ~8 %, la densidad central
+  tras el rebote (4,7 frente a 5,1·10¹⁴ g/cm³), que además oscila a 11,5 kHz. El ρ_c,max del
+  rebote (7,2·10¹⁴) es el mismo.
