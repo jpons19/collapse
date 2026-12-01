@@ -60,3 +60,33 @@ Figura: `ns_modes_validation.png`.
   la gravedad y el término geométrico, así que la celda central se aceleraba a 0,2c en un paso.
   Se diagnosticó por eliminación: Klein-Gordon sobre el fondo congelado era estable, con el
   fluido congelado también, y con θ congelado no.
+
+## Convergencia y evolución larga (estado a 2026-12-01; **aparcado**)
+
+Atmósfera 10⁻⁹ ρ_c con umbral ×100 (`--atm 1e-9 --atm_factor 100`), 10 ms (frecuencias en kHz):
+
+| caso | dr = 0,2 | dr = 0,1 | dr = 0,05 km | N4 |
+|---|---|---|---|---|
+| sin axión, F | 3,0929 | 3,0929 | 3,0947 | 3,094 |
+| sin axión, H1 | 7,179 | 7,302 | 7,276 | 7,279 |
+| ν_a = 6, F | 3,438 | 3,451 | 3,453 | 3,449 |
+| ν_a = 6, H1 | — | 8,109 | 8,073 | 8,115 |
+
+**Validado:** el modo F con y sin axión, convergido a ≲ 0,1 %, y H1 sin axión.
+
+**Problemas abiertos.** Se aparcan por decisión del 2026-12-01: son los típicos de las evoluciones
+casi estacionarias, más difíciles que el colapso dinámico, que es el objetivo.
+
+1. **H1 con axión** no converge (se aleja de N4 al refinar). En 100 ms (`--piamp 1e-3`), su
+   amplitud crece ×4,8 durante 30 ms y cae ~100 veces hacia los 50 ms. No es el amortiguamiento
+   radiativo de N4 (τ ≈ 44 ms), sino un intercambio de energía sin identificar.
+2. **Pico de θ_c a 5,80 kHz**, bien resuelto en 100 ms, por debajo de ν_a, así que sería un
+   estado ligado. No coincide con la escalera de N4 (n = 2–6 entre 5,944 y 5,994 kHz). Podría ser
+   n = 1, para el que N4 no da valor (Rydberg-Ritz extrapolado: ~5,74 kHz). Falta contrastarlo con
+   N4.
+3. **Superficie estelar violenta** (0,2–0,4c en ρ < 10⁻⁷ ρ_c), también sin axión. Con axión y
+   dr = 0,2 rompía la evolución; se resolvió con la atmósfera más gruesa y tratando como atmósfera
+   las celdas con conversión fallida. Aun así, con axión es más agitada (0,72c frente a 0,05c sin
+   axión a dr = 0,2), probablemente por el gradiente de θ en la superficie.
+4. **Conservación.** M_b varía ~5·10⁻⁵ en 10 ms con la atmósfera nueva. En 100 ms, M_grav baja
+   2,9·10⁻⁴ M☉, por radiación absorbida en la esponja y por la atmósfera, sin separar.
