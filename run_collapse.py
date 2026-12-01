@@ -151,7 +151,15 @@ def main():
               f"interfaces con error > 1e-3: {sim.recon_bad} "
               f"(de {sim.recon_total} evaluadas)")
     keys = snaps[0].keys()
-    np.savez(args.out, hist=np.array(hist), t_bounce=t_bounce if t_bounce else np.nan,
+    H = np.array(hist)
+    if t_bounce is not None:
+        # el aviso durante la ejecucion solo sirve para fijar t_end; el rebote que se guarda
+        # es el maximo global de rho_c (el ruido de MC/PPM puede disparar el aviso antes)
+        ib = np.argmax(H[:, 1])
+        t_bounce = H[ib, 0]
+        print(f"rebote (maximo global de rho_c): t = {t_bounce:.3f} ms, "
+              f"rho_c,max = {H[ib, 1]:.3e} g/cc")
+    np.savez(args.out, hist=H, t_bounce=t_bounce if t_bounce else np.nan,
              **{f"snap_{k}": np.array([s[k] for s in snaps]) for k in keys})
     print(f"guardado {args.out}: {len(hist)} pasos, {len(snaps)} instantaneas, "
           f"cpu={time.time() - cpu0:.0f}s")
