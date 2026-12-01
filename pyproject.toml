@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pycollapse"
+version = "1.0.0"
+description = "Colapso de nucleo estelar y rebote en relatividad general (simetria esferica)"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.24", "matplotlib>=3.7"]
+
+[project.optional-dependencies]
+tables = ["h5py>=3.8"]
+test = ["pytest>=7"]
+
+[project.scripts]
+pycollapse-run = "pycollapse.run:main"
+
+[tool.setuptools]
+packages = ["pycollapse", "pycollapse.eos"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,4 +1,4 @@
-"""Unidades geometricas (G = c = 1) con longitudes en km, como en el codigo Fortran.
+"""Unidades geometricas (G = c = 1) con longitudes en km.
 
 Densidad, presion y densidad de energia se expresan en km^-2,
 masas y tiempos en km.

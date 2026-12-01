@@ -1,6 +1,6 @@
 """Estudio de opciones numericas: limitador, resolvedor de Riemann, integrador y CFL.
 
-    python -m studies.numerics_study [--jobs 4] [--skip-ref]
+    python -m studies.numerics_study [--jobs 4]
 
 Problemas:
   * colapso con EOS hibrida (politropo Gamma=4/3, rho_c=1e10), n=400, comparado

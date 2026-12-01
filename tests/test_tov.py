@@ -1,8 +1,11 @@
-"""Prueba 2: estabilidad de una estrella TOV (politropo Gamma=2, K=100, rho_c=1.28e-3 en M_sun=1).
+"""Estabilidad de una estrella TOV (politropo Gamma=2, K=100, rho_c=1.28e-3 en M_sun=1).
 
-Uso:  python -m tests.test_tov [--n 200] [--tend_ms 5] [--plot]
-La densidad central debe oscilar con amplitud pequena (que disminuye con la
-resolucion) alrededor del valor inicial, sin deriva secular.
+Como script:  python -m tests.test_tov [--n 200] [--tend_ms 5] [--plot]
+Con pytest:   pytest tests/test_tov.py
+
+La densidad central debe oscilar con amplitud pequena alrededor del valor inicial
+(modos radiales F = 1.44 kHz, H1 = 3.96 kHz, ... de Font et al. 2002), sin deriva
+secular, y la masa barionica debe conservarse a precision de maquina.
 """
 import argparse
 import time
@@ -66,12 +69,21 @@ def run(n=200, rmax=20.0, tend_ms=5.0, limiter="mc", plot=False, quiet=False,
     return h, sim, tov
 
 
+def test_tov_stable():
+    h, sim, tov = run(n=100, tend_ms=1.0, quiet=True)
+    assert abs(tov["M"] / units.MSUN_KM - 1.400) < 2e-3           # masa gravitatoria TOV
+    assert abs(h[0, 2] - 1.506) < 2e-3                             # masa barionica
+    assert np.abs(h[:, 1] - 1.0).max() < 1.5e-2                    # rho_c estable
+    assert abs(h[-1, 2] / h[0, 2] - 1.0) < 1e-10                   # conservacion de masa
+    assert sim.c2p_failures == 0
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=200)
     ap.add_argument("--rmax", type=float, default=20.0)
     ap.add_argument("--tend_ms", type=float, default=5.0)
-    ap.add_argument("--limiter", default="mc")
+    ap.add_argument("--limiter", default="mc", choices=["minmod", "vanleer", "mc", "ppm"])
     ap.add_argument("--plot", action="store_true")
     a = ap.parse_args()
     run(a.n, a.rmax, a.tend_ms, a.limiter, a.plot)

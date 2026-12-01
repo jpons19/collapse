@@ -1,4 +1,13 @@
-"""Modelos iniciales: estrella TOV politropica y lectura de ficheros snNNNNN del Fortran."""
+"""Modelos iniciales: estrella TOV politropica y perfiles en formato snNNNNN.
+
+El formato snNNNNN (heredado del codigo Fortran original) es texto:
+    n  iter  t
+    y para cada celda i = 1..n dos lineas:
+    r_i  r_{i+1/2}  m_i
+    rho_i  eps_i  p_i  v_i  Ye_i
+en unidades geometricas (km). data/rapid.dat contiene, en su quinta columna, la
+temperatura inicial [MeV] de cada celda de data/sn00000.
+"""
 import numpy as np
 
 from .grid import Grid
@@ -63,7 +72,7 @@ def map_tov(grid, tov, rho_atm):
 
 
 def read_fortran_model(path):
-    """Lee un fichero snNNNNN escrito por output.f/modin.f.
+    """Lee un perfil en formato snNNNNN.
 
     Devuelve dict con grid (Grid), rho, eps, p, v, ye, m y t (en km).
     """
@@ -75,3 +84,10 @@ def read_fortran_model(path):
     grid = Grid(np.concatenate([[0.0], radm]))
     return dict(grid=grid, n=n, iter=it, t=t, rad=rad, m=m, rho=rho, eps=eps,
                 p=p, v=vel, ye=ye)
+
+
+def read_rapid_temperature(path, n):
+    """Temperatura inicial [MeV] de las n primeras celdas (quinta columna de rapid.dat)."""
+    with open(path) as f:
+        rows = [f.readline().replace("D", "E").split() for _ in range(n)]
+    return np.array([float(r[4]) for r in rows])

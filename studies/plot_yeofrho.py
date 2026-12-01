@@ -59,7 +59,7 @@ def main():
     if fort:
         mF = read_fortran_model(fort)
         ax[0, 1].plot(mF["m"] / units.MSUN_KM, mF["ye"], "k:", lw=1.2,
-                      label="Fortran con capturas (antes del rebote)")
+                      label="Fortran original, icaptures=1 (antes del rebote)")
     ax[0, 0].set(xlim=(100, 180), xlabel="t [ms]", ylabel="ρc [g/cm³]", title="Densidad central")
     ax[0, 1].set(xlabel="masa encerrada [M☉]", ylabel="Ye", title="Ye en el rebote", xlim=(0, 1.56))
     ax[1, 0].set(xlabel="masa encerrada [M☉]", ylabel="s [k_B/barión]", title="Entropía en el rebote",

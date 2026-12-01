@@ -11,13 +11,13 @@ Ecuaciones:
     F   = ( D v,  S v + p,  S - D v,  D Ye v )
     Src_S = -rho(1+eps) alpha X (8 pi r p + m/r^2) + alpha X m p / r^2 + 2 alpha p/(X r)
 
-Cambios respecto al Fortran (fluxes.f, rlnlx.f, getvf.f, source.f):
-  * Flujo HLLE por defecto (el Roe original necesita derivadas de la EOS).
-  * Reconstruccion lineal limitada (minmod o MC) de rho, v, eps y Ye; la presion
-    se evalua con la EOS en cada interfaz en lugar de linealizarse.
-  * Volumen de celda exacto (r+^3 - r-^3)/3, y el termino geometrico 2 alpha p/(X r)
-    se discretiza como (alpha p / X)(r+^2 - r-^2)/vol, de modo que una presion
-    uniforme no genera fuerzas espurias.
+Discretizacion (volumenes finitos):
+  * Reconstruccion de rho, v, eps y Ye (o p) con minmod, van Leer, MC o PPM; la
+    presion en las interfaces se evalua con la EOS.
+  * Flujo numerico HLLC (Mignone & Bodo 2005) o HLLE.
+  * Volumen de celda exacto (r+^3 - r-^3)/3; el termino geometrico se discretiza en
+    solver.py de modo que una presion uniforme no genera fuerzas espurias.
+  * Conversion conservadas -> primitivas con Newton en la presion, vectorizada.
 """
 import numpy as np
 
@@ -40,8 +40,8 @@ def prim2con(rho, v, eps, ye, p, X):
 def con2prim(eos, U, X, p_guess, tol=1.0e-10, maxit=60):
     """Recupera (rho, v, eps, ye, p, cs2) a partir de U con Newton en la presion.
 
-    Equivalente a getvf.f, pero vectorizado sobre todas las celdas y con
-    f'(p) = v^2 cs^2 - 1 como en el original.
+    Vectorizado sobre todas las celdas, con f'(p) = v^2 cs^2 - 1 y el suelo
+    eps >= eps_cold. Devuelve tambien el numero de celdas que no convergieron.
     """
     D, S, tau, DY = U
     p = np.maximum(p_guess, 1.0e-30)
@@ -164,18 +164,9 @@ def _ppm(q, dx, flat=None):
     return qm, qp
 
 
-def reconstruct(grid, q, limiter, flat=None, r_central=0.0):
-    """Estados a izquierda (qL) y derecha (qR) de cada interfaz j = i0 .. i1.
-
-    r_central > 0: en las celdas con |r| < r_central se usa minmod sea cual sea el
-    limitador (las celdas centrales generan ruido en el rebote con MC/PPM)."""
+def reconstruct(grid, q, limiter, flat=None):
+    """Estados a izquierda (qL) y derecha (qR) de cada interfaz j = i0 .. i1."""
     j = np.arange(grid.i0, grid.i1 + 1)
-    if r_central > 0.0 and limiter != "minmod":
-        qL, qR = reconstruct(grid, q, limiter, flat)
-        mL, mR = reconstruct(grid, q, "minmod")
-        cL = np.abs(grid.r[j - 1]) < r_central      # celda a la izquierda de la cara
-        cR = np.abs(grid.r[j]) < r_central
-        return np.where(cL, mL, qL), np.where(cR, mR, qR)
     if limiter == "ppm":
         qm, qp = _ppm(q, grid.dr, flat)
         return qp[j - 1], qm[j]

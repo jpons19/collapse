@@ -1,6 +1,9 @@
 __pycache__/
 *.pyc
-*.npz
+*.egg-info/
+.pytest_cache/
 .DS_Store
+# salidas de simulacion y tablas descargadas
+*.npz
 eostables/
 studies/results/runs/

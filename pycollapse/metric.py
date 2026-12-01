@@ -6,9 +6,8 @@
     d ln(alpha)/dr = X^2 [ m/r^2 + 4 pi r (p + S v) ]
 
 con alpha = 1/X en el borde exterior (empalme con Schwarzschild).
-Sustituye a metric.f/avint: la masa se integra de forma conservativa celda a
-celda (exacta para densidad constante por celda) y ln(alpha) con la regla del
-punto medio.
+La masa se integra de forma conservativa celda a celda (exacta para densidad
+constante por celda) y ln(alpha) con la regla del punto medio.
 """
 import numpy as np
 

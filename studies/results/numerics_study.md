@@ -1,3 +1,9 @@
+# Estudio de los métodos numéricos
+
+Resultados de `python -m studies.numerics_study` y de las pruebas posteriores. Las tablas reflejan
+el código y las opciones por defecto en el momento de cada prueba; la configuración por defecto
+actual (MC + HLLC + RK2 + CFL 0,8) se fijó a partir de este estudio.
+
 ## Colapso, EOS híbrida (n=400 salvo indicación)
 
 | variante | t_b [ms] | ρc,max [10¹⁴ g/cc] | ρc(+8–12 ms) [10¹⁴] | R_choque(+10 ms) [km] | L1(log ρ) vs ref | rugosidad ρc | pasos | CPU [s] |
@@ -98,8 +104,10 @@ Figuras: `docs/noise_comparison_n1600.png` (ρc(t) por esquema) y `docs/noise_te
 | PPM (Colella & Woodward 1984, malla no uniforme, extremos estándar + aplanamiento) | No: similar a MC. Sin aplanamiento, peor |
 | Reconstruir p en vez de ε | Parcialmente (×0,6 con salto de Γ) |
 | Γ suave en ρ_nuc (`--smooth 0.1`) | Sí con MC (×0,3); no con PPM |
-| Término geométrico integrado con p reconstruido (`--geom recon`) | No |
-| minmod en r < 2 km (`--r_central 2`) | Poco (×0,7–0,8; PPM ×0,4) |
+| Término geométrico integrado con p reconstruido* | No |
+| minmod en r < 2 km* | Poco (×0,7–0,8; PPM ×0,4) |
+
+\* Opciones de diagnóstico que se eliminaron del código después de este estudio por no aportar mejora.
 | CFL menor (RK3 + CFL 0,2) | Sí, ×0,13–0,4, con 4× más coste |
 | minmod en toda la malla | Sí: 25–80 veces menos ruido |
 

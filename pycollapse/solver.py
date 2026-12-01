@@ -1,9 +1,11 @@
-"""Bucle de evolucion: sustituye a main.f + avance.f + courant.f + bounds.f.
+"""Evolucion temporal (clase Simulation).
 
 Cada evaluacion del lado derecho hace:
     U -> m, X (ligadura de masa) -> primitivas (con2prim) -> contornos
       -> alpha (ligadura del lapso) -> reconstruccion -> HLLC/HLLE -> dU/dt
-La integracion temporal es Runge-Kutta SSP de 3er orden (o 2o).
+y la integracion temporal es Runge-Kutta SSP de orden 1, 2 (por defecto) o 3.
+Tras cada paso completo se aplica, si se pide, la desleptonizacion (operator
+splitting).
 """
 import numpy as np
 
@@ -13,26 +15,36 @@ FOURPI = 4.0 * np.pi
 
 
 class Simulation:
-    def __init__(self, grid, eos, rho, v, eps, ye, *, limiter="mc", cfl=0.8,
-                 outer_bc="reflect", rk_order=2, riemann="hllc", recon="eps", ppm_flatten=True, geom="center", r_central=0.0, deleptonization=None, rho_atm=None, atm_factor=1.01, t0=0.0):
+    """Estado y evolucion de una simulacion.
+
+    grid, eos           : malla (Grid) y ecuacion de estado (EOS)
+    rho, v, eps, ye     : primitivas iniciales en las celdas fisicas (unidades geometricas)
+    limiter             : 'minmod', 'vanleer', 'mc', 'ppm' o 'none' (primer orden)
+    riemann             : 'hllc' o 'hlle'
+    rk_order, cfl       : Runge-Kutta SSP (1, 2 o 3) y numero de Courant
+    recon               : 'eps' reconstruye (rho, v, eps, Ye); 'press' reconstruye p y
+                          obtiene eps con la EOS (solo recomendable con EOS analiticas)
+    ppm_flatten         : aplanamiento de PPM en choques
+    outer_bc            : 'reflect' (pared) u 'outflow' (gradiente nulo)
+    rho_atm, atm_factor : atmosfera (celdas con rho < atm_factor * rho_atm)
+    deleptonization     : p. ej. YeOfRho(); None = Ye solo se advecta
+    """
+
+    def __init__(self, grid, eos, rho, v, eps, ye, *, limiter="mc", riemann="hllc",
+                 rk_order=2, cfl=0.8, recon="eps", ppm_flatten=True, outer_bc="reflect",
+                 rho_atm=None, atm_factor=1.01, deleptonization=None, t0=0.0):
         self.g, self.eos = grid, eos
         self.limiter, self.cfl, self.outer_bc = limiter, cfl, outer_bc
         self.rk_order = rk_order
         self.riemann = hydro.RIEMANN[riemann]
-        # variables reconstruidas: 'eps' -> (rho, v, eps, Ye); 'press' -> (rho, v, p, Ye) y
-        # eps(rho, p, Ye) con la EOS en cada interfaz
         assert recon in ("eps", "press")
         self.recon = recon
         self.ppm_flatten = ppm_flatten
-        # termino geometrico 2 alpha p/(X r): 'center' usa p de la celda; 'recon' integra
-        # el perfil de p reconstruido entre las caras
-        assert geom in ("center", "recon")
-        self.geom = geom
-        self.deleptonization = deleptonization   # p. ej. YeOfRho(); None = Ye advectada sin mas
-        self.pnu_ratio_c = 0.0       # P_nu / P en el centro (diagnostico)
-        self.r_central = r_central   # km: minmod en las celdas con r < r_central
-        self.recon_err = 0.0        # max |p(rho, eps(p))/p - 1| en las interfaces (maximo acumulado)
-        self.recon_bad = 0          # interfaces con error > 1e-3 (acumulado)
+        self.deleptonization = deleptonization
+        self.pnu_ratio_c = 0.0      # P_nu / P en el centro (diagnostico)
+        # diagnosticos de recon='press': max |p(rho, eps(p))/p - 1| e interfaces con error > 1e-3
+        self.recon_err = 0.0
+        self.recon_bad = 0
         self.recon_total = 0
         self.t = t0
         self.step_count = 0
@@ -94,7 +106,7 @@ class Simulation:
         flat = None
         if self.limiter == "ppm" and self.ppm_flatten:
             flat = hydro.ppm_flattening(self.p, self.v)
-        L, R = zip(*(hydro.reconstruct(g, q, self.limiter, flat, self.r_central) for q in prims))
+        L, R = zip(*(hydro.reconstruct(g, q, self.limiter, flat) for q in prims))
         L, R = list(L), list(R)
         # cotas fisicas tras la reconstruccion
         for st in (L, R):
@@ -121,16 +133,6 @@ class Simulation:
 
         r, a, X, m = g.r[sl], self.alpha[sl], self.X[sl], self.m[sl]
         rho, eps, p = self.rho[sl], self.eps[sl], self.p[sl]
-        if self.geom == "recon":
-            # termino geometrico integral(2 r p dr) con p lineal entre las presiones
-            # reconstruidas en las caras de la celda (coherente con los flujos)
-            pm = eos.press(R[0][:-1], R[2][:-1], R[3][:-1])   # cara izquierda de cada celda
-            pp = eos.press(L[0][1:], L[2][1:], L[3][1:])      # cara derecha
-            rl, rr = g.rf[i0:i1], g.rf[i0 + 1:i1 + 1]
-            geo = (pm * (rr**2 - rl**2)
-                   + (pp - pm) / (rr - rl) * (2.0 / 3.0 * (rr**3 - rl**3) - rl * (rr**2 - rl**2)))
-        else:
-            geo = p * g.darea[sl]
         dl = self.deleptonization
         if dl is not None and dl.nu_pressure:
             # fuerza de la presion de neutrinos atrapados: -(alpha/X) dP_nu/dr (y su trabajo)
@@ -143,9 +145,11 @@ class Simulation:
             dU[1, sl] -= a / X * grad
             dU[2, sl] -= a / X * self.v[sl] * grad
             self.pnu_ratio_c = pnu[0] / p[0]
+        # fuentes gravitatorias y termino geometrico 2 alpha p/(X r), este ultimo como
+        # (alpha p / X)(r+^2 - r-^2)/vol para que una presion uniforme no genere fuerza
         dU[1, sl] += (-rho * (1.0 + eps) * a * X * (8.0 * np.pi * r * p + m / r**2)
                       + a * X * m * p / r**2
-                      + a / X * geo / g.vol[sl])
+                      + a * p / X * g.darea[sl] / g.vol[sl])
         return dU
 
     def compute_dt(self):
