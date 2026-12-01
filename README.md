@@ -93,13 +93,18 @@ pycollapse/
   grid.py                malla radial (uniforme, geométrica o leída) con 3 celdas fantasma
   initial.py             solver TOV, lectura de perfiles snNNNNN y de temperaturas
   deleptonization.py     Ye(rho) de Liebendörfer (2005) y presión de neutrinos atrapados
+  axion.py               campo axiónico (Klein-Gordon no lineal) y su acoplamiento (rama axion-kg)
   units.py               unidades geométricas (G = c = 1, km) y conversiones a cgs
   eos/                   EOS: base.py (interfaz), hybrid.py (híbrida y politropo),
-                         table.py (tablas HDF5 de stellarcollapse.org)
-data/                    modelo inicial sn00000, temperaturas y progenitor (ver data/README.md)
-scripts/                 figuras, animaciones y descarga de tablas
+                         table.py (tablas HDF5 de stellarcollapse.org),
+                         coldtable.py (EOS fría tabulada, p. ej. BSk26)
+data/                    modelo inicial sn00000, temperaturas y progenitor (ver data/README.md);
+                         data/axion/: EOS BSk26 y estrellas de S1 (workshop_fisica)
+scripts/                 figuras, animaciones (animate_collapse, animate_compare, animate_axion)
+                         y descarga de tablas
 tests/                   pytest: piezas, estrella TOV y colapso corto
-studies/                 estudio de métodos numéricos y comparación de desleptonización
+studies/                 estudio numérico, desleptonización y estudios del axión
+                         (axion_ns_modes, axion_compare, axion_resolution)
 docs/                    validación (docs/validation.md), figuras y animaciones
 ```
 
@@ -141,6 +146,37 @@ volúmenes finitos:
   cambio de entropía de los neutrinos que escapan, que se puede desactivar con `--no_entropy`.
 * **Presión de neutrinos atrapados** (`--nu_pressure`): gas de Fermi de ν_e por encima de
   2·10¹² g/cm³.
+
+## Axión dinámico (rama `axion-kg`)
+
+Campo axiónico con Klein-Gordon no lineal acoplado a la hidrodinámica y la métrica, con el modelo
+del Paper I (Gómez-Bañón, Pnigouras & Pons, PRD 113, 023053). Está implementado en
+`pycollapse/axion.py`, con la EOS BSk26 fría en `pycollapse/eos/coldtable.py` y sus datos en
+`data/axion/`.
+
+```bash
+python run_collapse.py --axion 12                        # nu_a = 12 kHz, epsilon = 0,1
+```
+
+```bash
+python run_collapse.py --axion 12 --axion_eps 0.01 --snap_ms 0.05 --out ax.npz
+```
+
+```bash
+python scripts/animate_axion.py ax.gif ax.npz "12 kHz"
+```
+
+```bash
+python -m studies.axion_compare fig.png a.npz:"A" b.npz:"B" [--abs]
+```
+
+* **Activación del campo:** cuando el centro supera n_c, con una semilla aleatoria |θ| ≤ 10⁻³
+  (`--theta_seed`, `--seed_at`, `--seed_radius`).
+* **Integrador:** con axión se usa RK3 con CFL 0,6, porque RK2 es inestable para Klein-Gordon.
+* **Malla para ν_a alto:** `--r_uniform` pone una malla uniforme en el núcleo.
+
+Validación con los modos radiales de una estrella de neutrones: [docs/axion/validation_modes.md](docs/axion/validation_modes.md).
+Colapsos, barridos en ε y ν_a y resolución: [docs/axion/collapse_first_runs.md](docs/axion/collapse_first_runs.md).
 
 ## Validación (resumen)
 

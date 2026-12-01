@@ -42,7 +42,8 @@ python run_collapse.py
 * El instante del rebote apenas depende del método: 47,6–48,0 ms con cualquier limitador,
   resolvedor, integrador o resolución.
 
-Figuras: `collapse_hybrid_polytrope.png`, `collapse_hybrid.gif` (animación) y
+Figuras: `collapse_hybrid_polytrope.png` (`scripts/plot_collapse.py`), `collapse_hybrid.gif`
+(animación, `scripts/animate_collapse.py`) y
 `collapse_mc_vs_ppm.gif` (MC frente a PPM).
 
 ## 3. LS180 desde el modelo `sn00000`: comparación con el código Fortran

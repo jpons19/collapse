@@ -51,8 +51,9 @@ python scripts/animate_axion.py docs/axion/collapse_axion_6_12kHz.gif ax6.npz "6
 
 ## Espectros tras el rebote (FFT de t_b + 2 a t_b + 15 ms)
 
-Las series son θ_c(t) y ρ_c(t), muestreadas en cada paso (Nyquist ~700 kHz). Figura:
-`collapse_axion_spectra.png`.
+Las series son θ_c(t) y ρ_c(t), muestreadas en cada paso (Nyquist ~700 kHz). Figura: los
+espectros y espectrogramas con las tres resoluciones de la sección siguiente,
+`collapse_axion_resolution.png`, que sustituye a la primera versión con n = 400.
 
 **ν_a = 6 kHz** (θ oscila en torno a 0):
 * **θ_c:** un único modo dominante a **2,348 kHz**, muy por debajo de ν_a. Es el campo ligado en
@@ -144,7 +145,8 @@ supera al del rebote.
 Opción nueva: `--axion_eps` (ε del potencial, E₀ = ε m_π² f_π²; por defecto 0,1). Fija
 n_c = E₀/σ_N y f_a² ∝ E₀. Las salidas `.npz` guardan ahora los argumentos (`args`).
 Comparación: `python -m studies.axion_compare FIG.png a.npz:"A" b.npz:"B" ...`.
-Figuras: `compare_eps.png` y `compare_nu.png`.
+Figuras: `compare_eps.png` y `compare_nu.png`. Animación de ν_a = 12, 24, 36 y 48 kHz:
+`collapse_axion_nu12-48.gif` (`scripts/animate_axion.py`).
 
 | caso | n_c → ρ crítica | activación | t_b | ρ_c (t_b+10–15) | θ_c final | R(x>1) | R(\|θ\|>π/2) | E_axión final | ΔM_grav |
 |---|---|---|---|---|---|---|---|---|---|
