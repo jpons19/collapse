@@ -123,6 +123,10 @@ def build(args):
 
 
 def _build_table(args):
+    try:
+        import h5py  # noqa: F401
+    except ImportError:
+        raise SystemExit("la EOS tabulada necesita h5py: python -m pip install h5py")
     from .eos.table import TableEOS
     path = EOS_TABLES.get(args.eos.lower(), args.eos)
     if not os.path.exists(path):

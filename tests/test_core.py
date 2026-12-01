@@ -11,6 +11,15 @@ from pycollapse.grid import Grid
 from pycollapse.run import EOS_TABLES, build, parser, run
 
 
+try:
+    import h5py  # noqa: F401
+    HAVE_H5PY = True
+except ImportError:
+    HAVE_H5PY = False
+needs_table = pytest.mark.skipif(not (HAVE_H5PY and os.path.exists(EOS_TABLES["ls180"])),
+                                 reason="falta h5py o la tabla LS180 (scripts/get_eos_table.py)")
+
+
 def _state(rho, v, eps, ye=0.4):
     return [np.array([rho]), np.array([v]), np.array([eps]), np.array([ye])]
 
@@ -96,7 +105,7 @@ def test_hybrid_collapse_bounces():
     assert abs(hist[-1, 5] / hist[0, 5] - 1.0) < 1e-6              # masa barionica
 
 
-@pytest.mark.skipif(not os.path.exists(EOS_TABLES["ls180"]), reason="tabla LS180 no descargada")
+@needs_table
 def test_table_inversion():
     from pycollapse.eos.table import TableEOS
     eos = TableEOS(EOS_TABLES["ls180"])
@@ -112,7 +121,7 @@ def test_table_inversion():
     assert bad_T.mean() < 5e-3 and bad_p.mean() < 5e-3
 
 
-@pytest.mark.skipif(not os.path.exists(EOS_TABLES["ls180"]), reason="tabla LS180 no descargada")
+@needs_table
 def test_table_numba_matches_numpy():
     from pycollapse.eos import _table_numba
     from pycollapse.eos.table import TableEOS
