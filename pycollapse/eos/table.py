@@ -24,7 +24,7 @@ C2 = units.C_CGS**2
 class TableEOS(EOS):
     uses_ye = True
 
-    def __init__(self, path, extra=("entropy", "Xn", "Xp", "Xa", "Xh", "Abar", "Zbar")):
+    def __init__(self, path, extra=("entropy", "munu", "Xn", "Xp", "Xa", "Xh", "Abar", "Zbar")):
         import h5py
         with h5py.File(path, "r") as f:
             self.logrho = f["logrho"][:]
@@ -38,6 +38,8 @@ class TableEOS(EOS):
         # columnas de energia monotonas en T (la tabla tiene ~0.04% de puntos no monotonos)
         self.le_mono = np.maximum.accumulate(self.tab["logenergy"], axis=2)
         self.lp_mono = np.maximum.accumulate(self.tab["logpress"], axis=2)
+        if "entropy" in self.extra:
+            self.s_mono = np.maximum.accumulate(self.extra["entropy"], axis=2)
         self.nr, self.ny, self.nt = len(self.logrho), len(self.yes), len(self.logtemp)
         self.dlr = self.logrho[1] - self.logrho[0]
         self.dlt = self.logtemp[1] - self.logtemp[0]
@@ -154,6 +156,21 @@ class TableEOS(EOS):
         jt, xt = self._invert_eps(loc, np.ravel(eps))
         names = names or list(self.extra)
         return {k: self._interp_T(self.extra[k], loc, jt, xt) for k in names}
+
+    def thermo(self, rho, eps, ye):
+        """(T [MeV], s [kB/barion], mu_nu [MeV]) en (rho, eps, Ye)."""
+        loc = self._locate(np.ravel(rho), np.ravel(ye))
+        jt, xt = self._invert_eps(loc, np.ravel(eps))
+        T = 10.0**(self.logtemp[jt] + xt * self.dlt)
+        return (T, self._interp_T(self.extra["entropy"], loc, jt, xt),
+                self._interp_T(self.extra["munu"], loc, jt, xt))
+
+    def eps_from_entropy(self, rho, s, ye):
+        """eps(rho, s, Ye) invirtiendo s(T) (monotona) a (rho, Ye) fijos."""
+        rho = np.ravel(rho)
+        loc = self._locate(rho, np.ravel(ye))
+        jt, xt = self._invert_column(self.s_mono, loc, np.ravel(s))
+        return (10.0**self._interp_T(self.tab["logenergy"], loc, jt, xt) - self.shift) / C2
 
     def from_temperature(self, rho, T_mev, ye):
         """(eps, p, cs2) a partir de (rho, T, Ye): para construir modelos iniciales."""

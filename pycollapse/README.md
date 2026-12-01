@@ -70,3 +70,34 @@ presión de L&S del modelo, que tiene Ye ≈ 0,38–0,43. La comparación direct
 EOS tabulada.
 
 ![colapso](../docs/collapse_hybrid_polytrope.png)
+
+## Desleptonización Ye(ρ) (Liebendörfer 2005)
+
+`pycollapse/deleptonization.py` implementa la parametrización Ye(ρ) de Liebendörfer (2005, ApJ
+633, 1042). Se activa con `--yeofrho` (solo con EOS tabulada) y funciona así:
+
+* Se aplica tras cada paso hidrodinámico.
+* Ye solo puede bajar.
+* Por debajo de ρ_trap = 2·10¹² g/cm³, el escape de neutrinos cambia la entropía en
+  ds = −δYe (μ_ν − 10 MeV)/T. Con `--no_entropy` la desleptonización es adiabática (ds = 0).
+* Ye queda congelada después del rebote.
+* No incluye la presión de los neutrinos atrapados.
+
+Los parámetros son los del ajuste G15 que usa GR1D: ρ₁ = 3·10⁷ g/cm³, ρ₂ = 2·10¹³ g/cm³, Y₁ = 0,5,
+Y₂ = 0,278, Y_c = 0,035.
+
+Resultados con LS180 desde `sn00000` (`python -m studies.plot_yeofrho ...`,
+`docs/ls180_yeofrho.png`):
+
+| caso | t_b [ms] | ρc,max [g/cm³] | Ye_c | s_c [k_B] | R_choque(+10 ms) | R_choque(+30 ms) |
+|---|---|---|---|---|---|---|
+| sin desleptonización | 149,3 | 6,0·10¹⁴ | 0,383 | 1,0 | 285 km | 476 km |
+| Ye(ρ) adiabática | 145,4 | 4,4·10¹⁴ | 0,278 | 1,05 | 113 km | 179 km |
+| Ye(ρ) + entropía | 146,2 | 4,2·10¹⁴ | 0,278 | 1,4 | 121 km | 182 km |
+
+Con desleptonización, el núcleo interno es menor: el choque se forma en ~0,6–0,7 M☉ en lugar de
+~0,75 M☉. El rebote es más suave y el choque se frena en ~150–180 km (sin neutrinos ni
+fotodisociación en el balance, solo por la pérdida de energía al atravesar el manto).
+
+El esquema de capturas del Fortran (`icaptures=1`) no cambia Ye antes del rebote (Ye_c = 0,383),
+así que no sirve de referencia para la desleptonización.

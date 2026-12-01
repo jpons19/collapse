@@ -14,7 +14,7 @@ FOURPI = 4.0 * np.pi
 
 class Simulation:
     def __init__(self, grid, eos, rho, v, eps, ye, *, limiter="mc", cfl=0.8,
-                 outer_bc="reflect", rk_order=2, riemann="hllc", recon="eps", ppm_flatten=True, geom="center", r_central=0.0, rho_atm=None, atm_factor=1.01, t0=0.0):
+                 outer_bc="reflect", rk_order=2, riemann="hllc", recon="eps", ppm_flatten=True, geom="center", r_central=0.0, deleptonization=None, rho_atm=None, atm_factor=1.01, t0=0.0):
         self.g, self.eos = grid, eos
         self.limiter, self.cfl, self.outer_bc = limiter, cfl, outer_bc
         self.rk_order = rk_order
@@ -28,6 +28,7 @@ class Simulation:
         # el perfil de p reconstruido entre las caras
         assert geom in ("center", "recon")
         self.geom = geom
+        self.deleptonization = deleptonization   # p. ej. YeOfRho(); None = Ye advectada sin mas
         self.r_central = r_central   # km: minmod en las celdas con r < r_central
         self.recon_err = 0.0        # max |p(rho, eps(p))/p - 1| en las interfaces (maximo acumulado)
         self.recon_bad = 0          # interfaces con error > 1e-3 (acumulado)
@@ -157,6 +158,8 @@ class Simulation:
             U = U0 / 3.0 + 2.0 / 3.0 * (U2 + dt * self._rhs(U2))
         self.U = U
         self._update_aux(U)
+        if self.deleptonization is not None:
+            self.deleptonization.apply(self)
         self.t += dt
         self.step_count += 1
         return dt

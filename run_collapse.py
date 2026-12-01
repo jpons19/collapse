@@ -21,6 +21,7 @@ from pycollapse.eos.table import TableEOS
 from pycollapse.grid import Grid
 from pycollapse.initial import solve_tov, map_tov, read_fortran_model
 from pycollapse.solver import Simulation
+from pycollapse.deleptonization import YeOfRho
 
 
 def read_rapid_temperature(path, n):
@@ -76,7 +77,8 @@ def build_table(args):
     return Simulation(grid, eos, mod["rho"], mod["v"], eps, mod["ye"], limiter=args.limiter,
                       cfl=args.cfl, riemann=args.riemann, rk_order=args.rk,
                       recon=args.recon, ppm_flatten=not args.no_flatten,
-                      geom=args.geom, r_central=args.r_central, outer_bc="reflect")
+                      geom=args.geom, r_central=args.r_central, outer_bc="reflect",
+                      deleptonization=YeOfRho(entropy=not args.no_entropy) if args.yeofrho else None)
 
 
 def main():
@@ -100,6 +102,10 @@ def main():
     ap.add_argument("--cfl", type=float, default=0.8)
     ap.add_argument("--riemann", default="hllc", choices=["hlle", "hllc"])
     ap.add_argument("--rk", type=int, default=2, choices=[1, 2, 3])
+    ap.add_argument("--yeofrho", action="store_true",
+                    help="desleptonizacion Ye(rho) de Liebendoerfer (2005) hasta el rebote (EOS tabulada)")
+    ap.add_argument("--no_entropy", action="store_true",
+                    help="con --yeofrho, desleptonizar a entropia constante (sin ds de neutrinos)")
     ap.add_argument("--r_central", type=float, default=0.0,
                     help="km: usar minmod en las celdas con r < r_central")
     ap.add_argument("--geom", default="center", choices=["center", "recon"],
@@ -125,7 +131,8 @@ def main():
     while sim.t < t_end:
         sim.step()
         d = sim.diagnostics()
-        hist.append([d[k] for k in ("t_ms", "rho_c", "vmin", "vmax", "M_grav", "M_bar", "alpha_c")])
+        hist.append([d[k] for k in ("t_ms", "rho_c", "vmin", "vmax", "M_grav", "M_bar", "alpha_c")]
+                    + [sim.ye[sim.g.i0]])
         rc = sim.rho[sim.g.i0]
         # rebote: maximo de rho_c por encima de densidad nuclear
         if t_bounce is None and rc > rho_nuc:
@@ -136,6 +143,8 @@ def main():
                 print(f"*** rebote en t = {t_bounce:.3f} ms, "
                       f"rho_c,max = {units.rho_to_cgs(rho_max):.3e} g/cc")
                 t_end = min(t_end, (t_bounce + args.post_bounce_ms) / units.MS_PER_KM)
+                if sim.deleptonization is not None:
+                    sim.deleptonization.active = False      # Ye congelada tras el rebote
         if d["t_ms"] >= next_snap:
             snaps.append(sim.snapshot())
             next_snap += args.snap_ms
