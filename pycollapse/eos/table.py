@@ -15,6 +15,7 @@ Fuera de la tabla, los valores se recortan a sus bordes.
 """
 import numpy as np
 
+from . import _table_numba as _nb
 from .base import EOS
 from .. import units
 
@@ -55,6 +56,9 @@ class TableEOS(EOS):
         self.state4 = np.stack([self.flat[k] for k in ("logpress", "logenergy", "dpdrhoe", "dpderho")],
                                axis=1)
         self.nbisect = int(np.ceil(np.log2(self.nt))) + 1
+        self.use_numba = _nb.AVAILABLE
+        self._grid = (float(self.logrho[0]), float(self.dlr), self.nr,
+                      float(self.yes[0]), float(self.dye), self.ny, self.nt)
 
     # ------------------------------------------------------------------
     # localizacion en la malla e interpolacion
@@ -148,6 +152,13 @@ class TableEOS(EOS):
         rho = rho.ravel()
         eps = np.broadcast_to(eps, shape).ravel()
         ye = None if ye is None else np.broadcast_to(ye, shape).ravel()
+        if self.use_numba:
+            yy = np.full(rho.size, 0.5) if ye is None else np.ascontiguousarray(ye, dtype=float)
+            p, cs2 = _nb.press_cs2(np.ascontiguousarray(rho, dtype=float),
+                                   np.ascontiguousarray(eps, dtype=float), yy,
+                                   self.flat["le_mono"], self.state4, self.shift, C2,
+                                   units.RHO_UNIT, units.PRESS_UNIT, *self._grid)
+            return p.reshape(shape), cs2.reshape(shape)
         loc = self._locate(rho, ye)
         jt, xt = self._invert_eps(loc, eps)
         p, cs2, _ = self._state(rho, loc, jt, xt)
@@ -170,6 +181,12 @@ class TableEOS(EOS):
         """Energia a la temperatura minima de la tabla (suelo para eps)."""
         rho = np.atleast_1d(rho)
         shape = rho.shape
+        if self.use_numba:
+            yy = (np.full(rho.size, 0.5) if ye is None
+                  else np.ascontiguousarray(np.broadcast_to(ye, shape).ravel(), dtype=float))
+            out = _nb.eps_cold(np.ascontiguousarray(rho.ravel(), dtype=float), yy,
+                               self.flat["logenergy"], self.shift, C2, units.RHO_UNIT, *self._grid)
+            return out.reshape(shape)
         loc = self._locate(rho.ravel(), None if ye is None else np.broadcast_to(ye, shape).ravel())
         le = self._val(self.flat["logenergy"], loc, 0)
         return ((10.0**le - self.shift) / C2).reshape(shape)

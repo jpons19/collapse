@@ -78,8 +78,12 @@ portátil reciente deberían ser parecidos o algo menores.
 | `sn00000` con LS180, Ye(ρ) y P_ν | `... --yeofrho --nu_pressure` | 4 550 | 57 s |
 | tests | `pytest` | — | 3 s |
 
-Con EOS híbrida cada paso cuesta ~2 ms. Con LS180 cuesta ~11 ms, más de la mitad en la
-interpolación de la tabla, así que ahí está el margen para acelerar (p. ej. con Numba).
+Con EOS híbrida cada paso cuesta ~2 ms. Con LS180, la EOS tabulada usa núcleos compilados con
+Numba si está instalado (`pip install numba`, opcional; `PYCOLLAPSE_NO_NUMBA=1` lo desactiva).
+Optimización del 2026-12-01, medida en el modelo `--model sn00000 --eos ls180 --yeofrho
+--nu_pressure --axion 12` con salida idéntica: 207 s → 106 s en numpy (búsqueda binaria en T,
+con2prim solo sobre celdas activas, sin evaluaciones duplicadas) → **47 s con Numba**. Los tiempos
+de LS180 de la tabla anterior son de antes de esa optimización.
 
 ## Estructura
 

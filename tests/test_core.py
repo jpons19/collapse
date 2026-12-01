@@ -110,3 +110,22 @@ def test_table_inversion():
     bad_T = np.abs(eos.temperature(rho, eps, ye) / T - 1) > 1e-6
     bad_p = np.abs(eos.press(rho, eps, ye) / p - 1) > 1e-6
     assert bad_T.mean() < 5e-3 and bad_p.mean() < 5e-3
+
+
+@pytest.mark.skipif(not os.path.exists(EOS_TABLES["ls180"]), reason="tabla LS180 no descargada")
+def test_table_numba_matches_numpy():
+    from pycollapse.eos import _table_numba
+    from pycollapse.eos.table import TableEOS
+    if not _table_numba.AVAILABLE:
+        pytest.skip("numba no instalado")
+    eos = TableEOS(EOS_TABLES["ls180"])
+    rng = np.random.default_rng(1)
+    rho = 10**rng.uniform(4, 15.5, 3000) / units.RHO_UNIT
+    ye = rng.uniform(0.05, 0.53, 3000)
+    eps = eos.from_temperature(rho, 10**rng.uniform(-1.5, 2.2, 3000), ye)[0] * rng.uniform(0.5, 1.5, 3000)
+    eos.use_numba = True
+    a, ca = eos.press_cs2(rho, eps, ye), eos.eps_cold(rho, ye)
+    eos.use_numba = False
+    b, cb = eos.press_cs2(rho, eps, ye), eos.eps_cold(rho, ye)
+    for x, y in ((a[0], b[0]), (a[1], b[1]), (ca, cb)):
+        assert np.allclose(x, y, rtol=1e-10, atol=0)

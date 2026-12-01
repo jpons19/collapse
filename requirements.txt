@@ -2,3 +2,4 @@ numpy>=1.24
 matplotlib>=3.7
 h5py>=3.8      # solo para EOS tabuladas
 pytest>=7      # solo para los tests
+numba>=0.60    # opcional: acelera la EOS tabulada (~4x en un modelo LS180)
