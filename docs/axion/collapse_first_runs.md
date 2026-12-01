@@ -149,7 +149,9 @@ Figuras: `compare_eps.png` y `compare_nu.png`.
 | caso | n_c → ρ crítica | activación | t_b | ρ_c (t_b+10–15) | θ_c final | R(x>1) | R(\|θ\|>π/2) | E_axión final | ΔM_grav |
 |---|---|---|---|---|---|---|---|---|---|
 | sin axión | — | — | 47,97 | 3,57·10¹⁴ | — | — | — | — | — |
+| ε = 0,0005 (`--tend_ms 65`) | 3,3·10¹¹ g/cm³ | 40,43 ms (t abs.) | **sin rebote** | 2,1·10¹¹ (últimos 5 ms) | 6,75 (≈ 2π + 0,47) | 72 km | — | 1,0·10⁻² M☉ | −5,5·10⁻⁵ |
 | ε = 0,001 | 6,7·10¹¹ g/cm³ | −1,53 ms | 44,08 | **2,5·10¹²** | π | 54 km | 54 km | 8,9·10⁻³ M☉ | −6,7·10⁻⁵ |
+| ε = 0,003 | 2,0·10¹² g/cm³ | −1,26 | 46,03 | 2,5·10¹³ | π | 32 km | 32 km | 6,2·10⁻³ M☉ | −1,0·10⁻⁴ |
 | ε = 0,01 | 6,7·10¹² g/cm³ | −0,96 ms | 47,16 | 2,12·10¹⁴ | π | 19,9 km | 19,9 km | 5,6·10⁻³ M☉ | −2,5·10⁻⁴ |
 | ε = 0,1 | 6,7·10¹³ | −0,51 | 47,92 | 4,72·10¹⁴ | π | 8,7 | 8,3 | 7,0·10⁻³ | −1,5·10⁻³ |
 | ε = 0,2 | 1,3·10¹⁴ | −0,57 | 48,14 | 5,33·10¹⁴ | 2,89 | 8,0 | 6,5 | 6,0·10⁻³ | −3,4·10⁻⁴ |
@@ -207,3 +209,23 @@ Interpretaciones, aún sin comprobar:
   núcleo. Es coherente con las ecuaciones, pero es un régimen extremo y la EOS híbrida (Γ₁ = 1,31,
   casi marginal) puede exagerarlo. **Hay que contrastarlo con la EOS tabulada antes de tomarlo
   como resultado físico.**
+
+### ε = 0,003 y 0,0005: el condensado detiene el colapso
+
+`python -m studies.axion_compare FIG.png ... --abs` compara en tiempo absoluto (necesario porque
+ε = 0,0005 no rebota).
+
+* **Tendencia al bajar ε:** el condensado se forma cada vez antes (40,4 ms con ε = 0,0005, frente
+  a 47,4 ms con 0,1) y en una región mayor (32 km con 0,003, ~72 km con 0,0005). El colapso se
+  frena a densidades cada vez menores.
+* **ε = 0,003:** rebota a 46,0 ms, pero la protoestrella queda extendida y con el perfil de
+  densidad invertido (ρ_c ≈ 2,5·10¹³, máximo a ~5 km).
+* **ε = 0,0005:** **no hay rebote**: ρ_c no pasa de 1,2·10¹⁴ y se queda en ~2·10¹¹ g/cm³. Hay que
+  limitar el tiempo con `--tend_ms`, porque sin rebote la simulación seguiría hasta 400 ms con el
+  paso de tiempo de la luz. El centro queda por debajo de su densidad crítica (3,3·10¹¹), así que
+  el condensado es una capa (~10–70 km) y en el centro θ oscila con gran amplitud y da vueltas
+  completas (θ_c = 6,75 ≈ 2π + 0,47; el potencial tiene periodo 2π).
+* **Precaución:** como con ε = 0,001, son configuraciones extremas en las que la energía liberada
+  al condensar (≳ 30 MeV por nucleón en una región muy grande) es comparable a la de ligadura. Con
+  la EOS híbrida, de Γ₁ casi marginal, el efecto puede estar exagerado; hay que contrastarlo con la
+  EOS tabulada.
