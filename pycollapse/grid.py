@@ -48,3 +48,21 @@ class Grid:
                 lo = q
         dr = dr0 * q**np.arange(n)
         return cls(np.concatenate([[0.0], np.cumsum(dr)]))
+
+    @classmethod
+    def uniform_geometric(cls, r1, dr, rmax, n_out):
+        """Celdas uniformes de tamano dr hasta r1 y despues n_out celdas en progresion
+        geometrica (empezando en dr) hasta rmax."""
+        n1 = int(round(r1 / dr))
+        inner = np.linspace(0.0, n1 * dr, n1 + 1)
+        L = rmax - inner[-1]
+        lo, hi = 1.0 + 1e-12, 2.0
+        for _ in range(200):
+            q = 0.5 * (lo + hi)
+            if dr * q * (q**n_out - 1.0) / (q - 1.0) > L:
+                hi = q
+            else:
+                lo = q
+        outer = inner[-1] + np.cumsum(dr * q**np.arange(1, n_out + 1))
+        return cls(np.concatenate([inner, outer]))
+

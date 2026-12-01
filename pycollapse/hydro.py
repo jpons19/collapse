@@ -211,7 +211,7 @@ def hllc_flux(eos, L, R, Xf):
     sl = np.minimum(lmL, lmR)
     sr = np.maximum(lpL, lpR)
     # estado y flujo HLL (con las velocidades sin recortar a 0)
-    ds = sr - sl
+    ds = np.maximum(sr - sl, 1e-300)
     Uh = (sr * UR - sl * UL - FR + FL) / ds
     Fh = (sr * FL - sl * FR + sl * sr * (UR - UL)) / ds
     Eh, FEh = Uh[2] + Uh[0], Fh[2] + Fh[0]          # E y su flujo (= S)
@@ -228,12 +228,14 @@ def hllc_flux(eos, L, R, Xf):
     def star(U, F, s, p, v):
         D, S, tau, DY = U
         E = tau + D
-        fac = 1.0 / (s - lam)
+        den = s - lam
+        ok = np.abs(den) > 1e-14
+        fac = 1.0 / np.where(ok, den, 1.0)
         Ds = D * (s - v) * fac
         Ss = (S * (s - v) + pstar - p) * fac
         Es = (E * (s - v) + pstar * lam - p * v) * fac
         DYs = DY * (s - v) * fac
-        Us = np.array([Ds, Ss, Es - Ds, DYs])
+        Us = np.where(ok, np.array([Ds, Ss, Es - Ds, DYs]), U)   # s = lambda*: abanico degenerado
         return F + s * (Us - U)
 
     FsL = star(UL, FL, sl, pL, vL)
