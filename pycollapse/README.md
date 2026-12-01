@@ -81,7 +81,10 @@ EOS tabulada.
 * Por debajo de ρ_trap = 2·10¹² g/cm³, el escape de neutrinos cambia la entropía en
   ds = −δYe (μ_ν − 10 MeV)/T. Con `--no_entropy` la desleptonización es adiabática (ds = 0).
 * Ye queda congelada después del rebote.
-* No incluye la presión de los neutrinos atrapados.
+* `--nu_pressure` añade la presión de los neutrinos atrapados por encima de ρ_trap: un gas de
+  Fermi de ν_e en equilibrio, P_ν = (4π/3) T⁴ F₃(μ_ν/T)/(hc)³, con μ_ν de la tabla. Su gradiente
+  entra como fuerza, −(α/X) ∂P_ν/∂r, en el momento y su trabajo en la energía. Se mantiene
+  después del rebote. La energía de los neutrinos no se añade a la del fluido.
 
 Los parámetros son los del ajuste G15 que usa GR1D: ρ₁ = 3·10⁷ g/cm³, ρ₂ = 2·10¹³ g/cm³, Y₁ = 0,5,
 Y₂ = 0,278, Y_c = 0,035.
@@ -94,6 +97,20 @@ Resultados con LS180 desde `sn00000` (`python -m studies.plot_yeofrho ...`,
 | sin desleptonización | 149,3 | 6,0·10¹⁴ | 0,383 | 1,0 | 285 km | 476 km |
 | Ye(ρ) adiabática | 145,4 | 4,4·10¹⁴ | 0,278 | 1,05 | 113 km | 179 km |
 | Ye(ρ) + entropía | 146,2 | 4,2·10¹⁴ | 0,278 | 1,4 | 121 km | 182 km |
+| Ye(ρ) + entropía + P_ν | 147,1 | 4,8·10¹⁴ | 0,278 | 1,4 | 156 km | 216 km |
+
+Con P_ν (`docs/ls180_yeofrho_pnu.png`):
+
+* P_ν llega al 20 % de la presión del fluido antes del rebote (ρc ≈ 1,3·10¹⁴ g/cm³, materia muy
+  blanda) y se queda en un ~5 % en el centro después del rebote, con μ_ν ≈ 165 MeV, T ≈ 14 MeV e
+  Y_ν implícita ≈ 0,04.
+* El rebote se retrasa ~1 ms y la región de Ye baja se extiende más (hasta ~0,72 M☉).
+* El choque se forma más fuera (~1,03 M☉ frente a 0,95 M☉ a t_b + 1 ms) y llega más lejos (216 km
+  a +30 ms).
+* ρc tras el rebote sube un 8 % (3,78 frente a 3,49·10¹⁴ g/cm³), coherente con un núcleo interno
+  más masivo.
+* Que P_ν se encienda de golpe en ρ_trap introduce pequeñas oscilaciones en ρc(t) cuando el centro
+  cruza esa densidad.
 
 Con desleptonización, el núcleo interno es menor: el choque se forma en ~0,6–0,7 M☉ en lugar de
 ~0,75 M☉. El rebote es más suave y el choque se frena en ~150–180 km (sin neutrinos ni

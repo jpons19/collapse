@@ -1,6 +1,6 @@
 """Figura de comparacion de la desleptonizacion Ye(rho) con LS180.
 
-    python -m studies.plot_yeofrho sin_desl.npz ye_adiabatica.npz ye_entropia.npz [snFortran] salida.png
+    python -m studies.plot_yeofrho salida.png run1.npz:"etiqueta 1" run2.npz:"etiqueta 2" ... [--fortran snNNNNN]
 """
 import sys
 
@@ -29,12 +29,16 @@ def shock_track(d, tb, t):
 
 
 def main():
-    files = sys.argv[1:4]
-    fort = sys.argv[4] if len(sys.argv) > 5 else None
-    out = sys.argv[-1]
+    args = sys.argv[1:]
+    fort = None
+    if "--fortran" in args:
+        k = args.index("--fortran")
+        fort = args[k + 1]
+        del args[k:k + 2]
+    out = args[0]
+    files, labels = zip(*(a.split(":", 1) for a in args[1:]))
+    colors = [f"C{i}" for i in (0, 1, 3, 2, 4, 5)]
     eos = TableEOS(TABLE)
-    labels = ["sin desleptonización", "Ye(ρ) adiabática (ds = 0)", "Ye(ρ) + entropía (Liebendörfer)"]
-    colors = ["C0", "C1", "C3"]
     fig, ax = plt.subplots(2, 2, figsize=(12, 8.5))
     for f, lab, c in zip(files, labels, colors):
         d = np.load(f)

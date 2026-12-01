@@ -78,7 +78,8 @@ def build_table(args):
                       cfl=args.cfl, riemann=args.riemann, rk_order=args.rk,
                       recon=args.recon, ppm_flatten=not args.no_flatten,
                       geom=args.geom, r_central=args.r_central, outer_bc="reflect",
-                      deleptonization=YeOfRho(entropy=not args.no_entropy) if args.yeofrho else None)
+                      deleptonization=YeOfRho(entropy=not args.no_entropy, nu_pressure=args.nu_pressure)
+                      if args.yeofrho else None)
 
 
 def main():
@@ -104,6 +105,8 @@ def main():
     ap.add_argument("--rk", type=int, default=2, choices=[1, 2, 3])
     ap.add_argument("--yeofrho", action="store_true",
                     help="desleptonizacion Ye(rho) de Liebendoerfer (2005) hasta el rebote (EOS tabulada)")
+    ap.add_argument("--nu_pressure", action="store_true",
+                    help="con --yeofrho, incluir la presion de neutrinos atrapados (rho > 2e12)")
     ap.add_argument("--no_entropy", action="store_true",
                     help="con --yeofrho, desleptonizar a entropia constante (sin ds de neutrinos)")
     ap.add_argument("--r_central", type=float, default=0.0,
@@ -132,7 +135,7 @@ def main():
         sim.step()
         d = sim.diagnostics()
         hist.append([d[k] for k in ("t_ms", "rho_c", "vmin", "vmax", "M_grav", "M_bar", "alpha_c")]
-                    + [sim.ye[sim.g.i0]])
+                    + [sim.ye[sim.g.i0], sim.pnu_ratio_c])
         rc = sim.rho[sim.g.i0]
         # rebote: maximo de rho_c por encima de densidad nuclear
         if t_bounce is None and rc > rho_nuc:

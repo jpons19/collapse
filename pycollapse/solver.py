@@ -29,6 +29,7 @@ class Simulation:
         assert geom in ("center", "recon")
         self.geom = geom
         self.deleptonization = deleptonization   # p. ej. YeOfRho(); None = Ye advectada sin mas
+        self.pnu_ratio_c = 0.0       # P_nu / P en el centro (diagnostico)
         self.r_central = r_central   # km: minmod en las celdas con r < r_central
         self.recon_err = 0.0        # max |p(rho, eps(p))/p - 1| en las interfaces (maximo acumulado)
         self.recon_bad = 0          # interfaces con error > 1e-3 (acumulado)
@@ -130,6 +131,18 @@ class Simulation:
                    + (pp - pm) / (rr - rl) * (2.0 / 3.0 * (rr**3 - rl**3) - rl * (rr**2 - rl**2)))
         else:
             geo = p * g.darea[sl]
+        dl = self.deleptonization
+        if dl is not None and dl.nu_pressure:
+            # fuerza de la presion de neutrinos atrapados: -(alpha/X) dP_nu/dr (y su trabajo)
+            pnu = dl.neutrino_pressure(self)
+            pf = np.empty(len(pnu) + 1)
+            pf[1:-1] = 0.5 * (pnu[1:] + pnu[:-1])
+            pf[0] = pnu[0]                  # simetria en r = 0
+            pf[-1] = pnu[-1]
+            grad = (pf[1:] - pf[:-1]) / g.dr[sl]
+            dU[1, sl] -= a / X * grad
+            dU[2, sl] -= a / X * self.v[sl] * grad
+            self.pnu_ratio_c = pnu[0] / p[0]
         dU[1, sl] += (-rho * (1.0 + eps) * a * X * (8.0 * np.pi * r * p + m / r**2)
                       + a * X * m * p / r**2
                       + a / X * geo / g.vol[sl])
